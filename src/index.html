@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>备忘录助手</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- 侧边栏导航 -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h1><i class="fas fa-sticky-note"></i> 备忘录助手</h1>
+            </div>
+            <ul class="nav-menu">
+                <li class="nav-item active">
+                    <a href="#" data-page="memo-list">
+                        <i class="fas fa-list"></i>
+                        <span>我的备忘录</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" data-page="add-memo">
+                        <i class="fas fa-plus"></i>
+                        <span>新建备忘录</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" data-page="reminder-list">
+                        <i class="fas fa-bell"></i>
+                        <span>提醒管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" data-page="settings">
+                        <i class="fas fa-cog"></i>
+                        <span>设置</span>
+                    </a>
+                </li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span>用户</span>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 头部工具栏 -->
+            <header class="toolbar">
+                <div class="toolbar-left">
+                    <h2 id="page-title">我的备忘录</h2>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-primary" id="quick-add-btn">
+                        <i class="fas fa-plus"></i> 快速添加
+                    </button>
+                    <button class="btn btn-secondary" id="search-btn">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 内容区域 -->
+            <div class="content-area">
+                <!-- 备忘录列表页面 -->
+                <div id="memo-list-page" class="page active">
+                    <div class="search-bar">
+                        <input type="text" id="search-input" placeholder="搜索备忘录...">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    
+                    <div class="memo-filters">
+                        <button class="filter-btn active" data-filter="all">全部</button>
+                        <button class="filter-btn" data-filter="today">今天</button>
+                        <button class="filter-btn" data-filter="week">本周</button>
+                        <button class="filter-btn" data-filter="important">重要</button>
+                        <button class="filter-btn" data-filter="completed">已完成</button>
+                    </div>
+
+                    <div id="memo-list" class="memo-list">
+                        <!-- 备忘录项目将在这里动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 新建备忘录页面 -->
+                <div id="add-memo-page" class="page">
+                    <div class="memo-form">
+                        <div class="form-group">
+                            <label for="memo-title">标题</label>
+                            <input type="text" id="memo-title" placeholder="请输入备忘录标题...">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="memo-content">内容</label>
+                            <textarea id="memo-content" rows="8" placeholder="请输入备忘录内容..."></textarea>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="memo-priority">优先级</label>
+                                <select id="memo-priority">
+                                    <option value="low">低</option>
+                                    <option value="medium" selected>中</option>
+                                    <option value="high">高</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="memo-category">分类</label>
+                                <select id="memo-category">
+                                    <option value="work">工作</option>
+                                    <option value="personal">个人</option>
+                                    <option value="study">学习</option>
+                                    <option value="other">其他</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="reminder-section">
+                            <h3><i class="fas fa-bell"></i> 提醒设置</h3>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enable-reminder"> 启用提醒
+                                </label>
+                            </div>
+                            
+                            <div id="reminder-options" class="reminder-options" style="display: none;">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="reminder-date">提醒日期</label>
+                                        <input type="date" id="reminder-date">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="reminder-time">提醒时间</label>
+                                        <input type="time" id="reminder-time">
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label>
+                                        <input type="checkbox" id="recurring-reminder"> 重复提醒
+                                    </label>
+                                </div>
+                                
+                                <div id="recurring-options" class="recurring-options" style="display: none;">
+                                    <select id="recurring-pattern">
+                                        <option value="daily">每天</option>
+                                        <option value="weekly">每周</option>
+                                        <option value="monthly">每月</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-primary" id="save-memo-btn">保存备忘录</button>
+                            <button type="button" class="btn btn-secondary" id="cancel-memo-btn">取消</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 提醒管理页面 -->
+                <div id="reminder-list-page" class="page">
+                    <div class="reminder-stats">
+                        <div class="stat-card">
+                            <h3>今日提醒</h3>
+                            <span class="stat-number" id="today-reminders">0</span>
+                        </div>
+                        <div class="stat-card">
+                            <h3>本周提醒</h3>
+                            <span class="stat-number" id="week-reminders">0</span>
+                        </div>
+                        <div class="stat-card">
+                            <h3>活跃提醒</h3>
+                            <span class="stat-number" id="active-reminders">0</span>
+                        </div>
+                    </div>
+                    
+                    <div id="reminder-list" class="reminder-list">
+                        <!-- 提醒项目将在这里动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 设置页面 -->
+                <div id="settings-page" class="page">
+                    <div class="settings-section">
+                        <h3>通知设置</h3>
+                        <div class="setting-item">
+                            <label>
+                                <input type="checkbox" id="enable-notifications" checked> 
+                                启用桌面通知
+                            </label>
+                        </div>
+                        <div class="setting-item">
+                            <label>
+                                <input type="checkbox" id="enable-sound" checked> 
+                                启用提醒声音
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>主题设置</h3>
+                        <div class="setting-item">
+                            <label for="theme-select">选择主题：</label>
+                            <select id="theme-select">
+                                <option value="light">浅色主题</option>
+                                <option value="dark">深色主题</option>
+                                <option value="auto">跟随系统</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>数据管理</h3>
+                        <div class="setting-item">
+                            <button class="btn btn-secondary" id="export-data-btn">导出数据</button>
+                            <button class="btn btn-secondary" id="import-data-btn">导入数据</button>
+                        </div>
+                        <div class="setting-item">
+                            <button class="btn btn-danger" id="clear-all-data-btn">清空所有数据</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 模态框 -->
+    <div id="modal-overlay" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">确认操作</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="modal-message">确定要执行此操作吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="modal-confirm">确定</button>
+                <button class="btn btn-secondary" id="modal-cancel">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast">
+        <div class="toast-content">
+            <span id="toast-message">操作成功！</span>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
