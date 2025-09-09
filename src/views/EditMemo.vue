@@ -75,19 +75,17 @@
           <div v-if="enableReminder" class="reminder-options">
             <div class="form-row">
               <div class="form-group">
-                <label for="reminder-date">提醒日期</label>
-                <input 
-                  type="date" 
-                  id="reminder-date"
-                  v-model="reminderDate"
-                  :min="minDate">
-              </div>
-              <div class="form-group">
-                <label for="reminder-time">提醒时间</label>
-                <input 
-                  type="time" 
-                  id="reminder-time"
-                  v-model="reminderTime">
+                <label for="reminder-datetime">提醒时间</label>
+                <el-date-picker
+                  v-model="reminderDateTime"
+                  type="datetime"
+                  placeholder="选择提醒时间"
+                  :disabled-date="disabledDate"
+                  format="YYYY-MM-DD HH:mm"
+                  value-format="YYYY-MM-DD HH:mm"
+                  size="large"
+                  style="width: 100%"
+                />
               </div>
             </div>
             
@@ -157,8 +155,7 @@ const formData = ref({
 
 // 提醒相关
 const enableReminder = ref(false)
-const reminderDate = ref('')
-const reminderTime = ref('')
+const reminderDateTime = ref('')
 
 // 表单验证错误
 const errors = ref({})
@@ -170,6 +167,11 @@ const isSubmitting = ref(false)
 const minDate = computed(() => {
   return dayjs().format('YYYY-MM-DD')
 })
+
+// 禁用过期日期
+const disabledDate = (time) => {
+  return time.getTime() < Date.now() - 8.64e7 // 禁用今天之前的日期
+}
 
 // 加载备忘录数据
 const loadMemo = async () => {
@@ -198,8 +200,7 @@ const loadMemo = async () => {
     if (memo.value.reminderTime) {
       enableReminder.value = true
       const reminderMoment = dayjs(memo.value.reminderTime)
-      reminderDate.value = reminderMoment.format('YYYY-MM-DD')
-      reminderTime.value = reminderMoment.format('HH:mm')
+      reminderDateTime.value = reminderMoment.format('YYYY-MM-DD HH:mm')
     }
   }
   
@@ -209,8 +210,7 @@ const loadMemo = async () => {
 // 提醒切换处理
 const onReminderToggle = () => {
   if (!enableReminder.value) {
-    reminderDate.value = ''
-    reminderTime.value = ''
+    reminderDateTime.value = ''
     formData.value.isRecurring = false
   }
 }
@@ -224,13 +224,13 @@ const validateForm = () => {
   }
   
   if (enableReminder.value) {
-    if (!reminderDate.value || !reminderTime.value) {
-      showToast('请设置完整的提醒时间', 'error')
+    if (!reminderDateTime.value) {
+      showToast('请设置提醒时间', 'error')
       return false
     }
     
-    const reminderDateTime = dayjs(`${reminderDate.value} ${reminderTime.value}`)
-    if (reminderDateTime.isBefore(dayjs())) {
+    const reminderMoment = dayjs(reminderDateTime.value)
+    if (reminderMoment.isBefore(dayjs())) {
       showToast('提醒时间不能早于当前时间', 'error')
       return false
     }
@@ -251,7 +251,7 @@ const handleSubmit = async () => {
     const updateData = {
       ...formData.value,
       reminderTime: enableReminder.value 
-        ? dayjs(`${reminderDate.value} ${reminderTime.value}`).toISOString()
+        ? dayjs(reminderDateTime.value).toISOString()
         : null
     }
     

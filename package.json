@@ -30,13 +30,15 @@
     "wait-on": "^7.0.1"
   },
   "dependencies": {
-    "vue": "^3.3.0",
-    "vue-router": "^4.2.0",
-    "pinia": "^2.1.0",
+    "@element-plus/icons-vue": "^2.3.2",
     "@vueuse/core": "^10.5.0",
-    "node-cron": "^3.0.2",
     "dayjs": "^1.11.0",
-    "uuid": "^9.0.0"
+    "element-plus": "^2.11.2",
+    "node-cron": "^3.0.2",
+    "pinia": "^2.1.0",
+    "uuid": "^9.0.0",
+    "vue": "^3.3.0",
+    "vue-router": "^4.2.0"
   },
   "build": {
     "appId": "com.memo.desktop",
@@ -63,8 +65,15 @@
       "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}"
     ],
     "win": {
-      "target": "nsis",
-      "icon": "assets/icon.ico"
+      "target": {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      },
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "artifactName": "${productName}-${version}-Setup.${ext}"
     },
     "mac": {
       "target": "dmg",
@@ -73,6 +82,24 @@
     "linux": {
       "target": "AppImage",
       "icon": "assets/logo.jpeg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "备忘录助手",
+      "include": "installer.nsh",
+      "license": "LICENSE.txt",
+      "warningsAsErrors": false,
+      "displayLanguageSelector": false,
+      "installerLanguages": [
+        "zh_CN"
+      ]
     }
   }
 }

@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  Tray,
   ipcMain,
   Notification,
   dialog,
@@ -12,7 +13,54 @@ const cron = require("node-cron");
 
 // 保存应用的引用
 let mainWindow;
+let tray = null;
 let reminderTasks = new Map(); // 存储提醒任务
+
+// 创建系统托盘
+function createTray() {
+  const iconPath = path.join(__dirname, "assets/icon.ico");
+  tray = new Tray(iconPath);
+  
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '显示主窗口',
+      click: () => {
+        mainWindow.show();
+        if (mainWindow.isMinimized()) {
+          mainWindow.restore();
+        }
+        mainWindow.focus();
+      }
+    },
+    {
+      label: '新建备忘录',
+      click: () => {
+        mainWindow.show();
+        mainWindow.webContents.send('menu-new-memo');
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '退出应用',
+      click: () => {
+        app.isQuiting = true;
+        app.quit();
+      }
+    }
+  ]);
+  
+  tray.setToolTip('备忘录助手');
+  tray.setContextMenu(contextMenu);
+  
+  // 双击托盘图标显示主窗口
+  tray.on('double-click', () => {
+    mainWindow.show();
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+    mainWindow.focus();
+  });
+}
 
 // 创建主窗口
 function createWindow() {
@@ -70,6 +118,26 @@ function createWindow() {
   mainWindow.once("ready-to-show", () => {
     console.log('窗口准备就绪，开始显示');
     mainWindow.show();
+  });
+
+  // 窗口关闭事件 - 最小化到托盘
+  mainWindow.on('close', (event) => {
+    if (!app.isQuiting) {
+      event.preventDefault();
+      mainWindow.hide();
+      
+      // 首次最小化时显示提示
+      if (!mainWindow.hasShownTrayTip) {
+        tray.displayBalloon({
+          iconType: 'info',
+          title: '备忘录助手',
+          content: '应用已最小化到系统托盘，双击托盘图标可以重新打开。'
+        });
+        mainWindow.hasShownTrayTip = true;
+      }
+      
+      return false;
+    }
   });
 
   // 添加加载完成事件
@@ -173,19 +241,24 @@ function createMenu() {
 // 应用准备就绪
 app.whenReady().then(() => {
   createWindow();
+  createTray();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+    } else {
+      mainWindow.show();
     }
   });
 });
 
-// 所有窗口关闭时退出应用（macOS除外）
+// 所有窗口关闭时的处理
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
+  // 在 Windows 和 Linux 上，即使所有窗口都关闭了，也保持应用运行（托盘模式）
+  if (process.platform === "darwin") {
     app.quit();
   }
+  // Windows 和 Linux 不退出，保持托盘运行
 });
 
 // IPC 通信处理
