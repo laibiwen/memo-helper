@@ -82,6 +82,9 @@
               <div class="form-group">
                 <label for="recurring-pattern">重复频率</label>
                 <select id="recurring-pattern" v-model="formData.recurringPattern">
+                  <option value="*/5 * * * *">每5分钟（未完成时）</option>
+                  <option value="*/10 * * * *">每10分钟（未完成时）</option>
+                  <option value="*/30 * * * *">每30分钟（未完成时）</option>
                   <option value="0 * * * *">每小时</option>
                   <option value="0 9 * * *">每天 9:00</option>
                   <option value="0 9 * * 1">每周一 9:00</option>
@@ -124,7 +127,7 @@ const formData = ref({
   priority: 'medium',
   category: 'other',
   isRecurring: false,
-  recurringPattern: '0 9 * * *'
+  recurringPattern: '*/5 * * * *'
 })
 
 // 提醒相关

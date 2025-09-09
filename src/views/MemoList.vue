@@ -2,21 +2,23 @@
   <div class="memo-list-page">
     <!-- 搜索栏 -->
     <div class="search-bar">
-      <input 
-        type="text" 
+      <input
+        type="text"
         v-model="searchKeyword"
         @input="handleSearch"
-        placeholder="搜索备忘录...">
+        placeholder="搜索备忘录..."
+      />
       <i class="fas fa-search"></i>
     </div>
-    
+
     <!-- 过滤器 -->
     <div class="memo-filters">
-      <button 
-        v-for="filter in filters" 
+      <button
+        v-for="filter in filters"
         :key="filter.key"
         :class="['filter-btn', { active: currentFilter === filter.key }]"
-        @click="setFilter(filter.key)">
+        @click="handleFilterChange(filter.key)"
+      >
         {{ filter.label }}
       </button>
     </div>
@@ -42,20 +44,28 @@
     </div>
 
     <!-- 备忘录列表 -->
-    <div class="memo-list" v-if="!isLoading">
+    <div
+      class="memo-list"
+      v-if="!isLoading"
+      :key="`${currentFilter}-${filteredMemos.length}`"
+    >
       <div v-if="filteredMemos.length === 0" class="empty-state">
         <i class="fas fa-sticky-note"></i>
         <p>{{ getEmptyMessage() }}</p>
         <button class="btn btn-primary" @click="$router.push('/add-memo')">
-          <i class="fas fa-plus"></i> 创建第一个备忘录
+          创建备忘录
         </button>
       </div>
 
-      <div 
-        v-for="memo in filteredMemos" 
+      <div
+        v-for="memo in filteredMemos"
         :key="memo.id"
-        :class="['memo-item', `priority-${memo.priority}`, { completed: memo.completed }]">
-        
+        :class="[
+          'memo-item',
+          `priority-${memo.priority}`,
+          { completed: memo.completed },
+        ]"
+      >
         <div class="memo-header">
           <div class="memo-title-section">
             <h3 class="memo-title">{{ memo.title }}</h3>
@@ -63,21 +73,32 @@
               <span :class="['priority-badge', `priority-${memo.priority}`]">
                 {{ getPriorityLabel(memo.priority) }}
               </span>
-              <span class="category-badge">{{ getCategoryLabel(memo.category) }}</span>
+              <span class="category-badge">{{
+                getCategoryLabel(memo.category)
+              }}</span>
             </div>
           </div>
           <div class="memo-actions">
-            <button 
+            <button
               class="action-btn complete-btn"
               :class="{ completed: memo.completed }"
               @click="handleToggleComplete(memo)"
-              :title="memo.completed ? '标记为未完成' : '标记为已完成'">
-              <i :class="memo.completed ? 'fas fa-check-circle' : 'far fa-circle'"></i>
+              :title="memo.completed ? '标记为未完成' : '标记为已完成'"
+            >
+              <i
+                :class="
+                  memo.completed ? 'fas fa-check-circle' : 'far fa-circle'
+                "
+              ></i>
             </button>
             <button class="action-btn" @click="editMemo(memo)" title="编辑">
               <i class="fas fa-edit"></i>
             </button>
-            <button class="action-btn" @click="deleteMemoWithConfirm(memo)" title="删除">
+            <button
+              class="action-btn"
+              @click="deleteMemoWithConfirm(memo)"
+              title="删除"
+            >
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -116,139 +137,244 @@
 </template>
 
 <script setup>
-import { ref, onMounted, inject } from 'vue'
-import { useRouter } from 'vue-router'
-import { useMemoStore } from '../stores/memo'
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
-import 'dayjs/locale/zh-cn'
+import { ref, onMounted, inject, computed, nextTick } from "vue";
+import { useRouter } from "vue-router";
+import { useMemoStore } from "../stores/memo";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import "dayjs/locale/zh-cn";
 
-dayjs.extend(relativeTime)
-dayjs.locale('zh-cn')
+dayjs.extend(relativeTime);
+dayjs.locale("zh-cn");
 
-const router = useRouter()
-const memoStore = useMemoStore()
-const showModal = inject('showModal')
-const showToast = inject('showToast')
+const router = useRouter();
+const memoStore = useMemoStore();
+const showModal = inject("showModal");
+const showToast = inject("showToast");
 
-const { 
-  filteredMemos, 
-  stats, 
-  isLoading, 
-  currentFilter,
+// 直接使用 store，保持响应性
+const {
+  stats,
+  isLoading,
   searchKeyword,
+  createDefaultMemos,
   setFilter,
   setSearchKeyword,
   toggleComplete,
   deleteMemo,
-  loadMemos 
-} = memoStore
+  loadMemos,
+} = memoStore;
+
+// 使用 computed 获取当前过滤器，保持响应性
+const currentFilter = computed(() => memoStore.currentFilter);
+
+// 使用 computed 获取过滤后的备忘录，确保响应性
+const filteredMemos = computed(() => {
+  // 强制依赖所有相关状态
+  const filter = memoStore.currentFilter;
+  const memos = memoStore.memos;
+  const keyword = memoStore.searchKeyword;
+
+  console.log("MemoList计算过滤结果:", filter, "数据量:", memos.length);
+
+  // 直接调用 store 的 filteredMemos
+  const result = memoStore.filteredMemos;
+  console.log("MemoList得到过滤结果:", result.length);
+  return result;
+});
 
 // 过滤器配置
 const filters = ref([
-  { key: 'all', label: '全部' },
-  { key: 'today', label: '今天' },
-  { key: 'week', label: '本周' },
-  { key: 'important', label: '重要' },
-  { key: 'completed', label: '已完成' }
-])
+  { key: "all", label: "全部" },
+  { key: "today", label: "今天" },
+  { key: "week", label: "本周" },
+  { key: "important", label: "重要" },
+  { key: "completed", label: "已完成" },
+]);
 
 // 处理完成状态切换
 const handleToggleComplete = async (memo) => {
   try {
     // 先保存原始状态
-    const originalStatus = memo.completed
+    const originalStatus = memo.completed;
     // 切换状态
-    const updatedMemo = await toggleComplete(memo.id)
+    const updatedMemo = await toggleComplete(memo.id);
     if (updatedMemo) {
       // 根据原始状态显示正确的消息
-      const newStatus = originalStatus ? '未完成' : '已完成'
-      showToast(`备忘录已标记为${newStatus}`, 'success')
+      const newStatus = originalStatus ? "未完成" : "已完成";
+      showToast(`备忘录已标记为${newStatus}`, "success");
     } else {
-      showToast('找不到指定的备忘录', 'error')
+      showToast("找不到指定的备忘录", "error");
     }
   } catch (error) {
-    console.error('更新状态失败:', error)
-    showToast('更新状态失败，请重试', 'error')
+    console.error("更新状态失败:", error);
+    showToast("更新状态失败，请重试", "error");
   }
-}
+};
 
 // 处理搜索
 const handleSearch = () => {
-  setSearchKeyword(searchKeyword.value)
-}
+  setSearchKeyword(searchKeyword.value);
+};
+
+// 处理过滤器变更
+const handleFilterChange = async (filterKey) => {
+  console.log("=== 开始切换过滤器 ===");
+  console.log("切换过滤器:", filterKey, "当前过滤器:", currentFilter.value);
+
+  // 设置过滤器
+  setFilter(filterKey);
+  console.log("过滤器已更新为:", currentFilter.value);
+
+  // 强制触发重新渲染
+  await nextTick();
+
+  console.log("更新后的过滤结果数量:", filteredMemos.value.length);
+
+  // 如果还是没有数据，再强制一次
+  if (filteredMemos.value.length === 0 && filterKey === "completed") {
+    console.log("强制检查已完成的任务:");
+    const manualFiltered = memoStore.memos.filter(
+      (memo) => memo.completed === true
+    );
+    console.log("手动过滤结果:", manualFiltered.length, "条");
+    manualFiltered.forEach((memo) => {
+      console.log(`- ${memo.title}: completed=${memo.completed}`);
+    });
+  }
+
+  console.log("=== 过滤器切换完成 ===");
+};
 
 // 编辑备忘录
 const editMemo = (memo) => {
-  router.push(`/edit-memo/${memo.id}`)
-}
+  router.push(`/edit-memo/${memo.id}`);
+};
 
 // 删除备忘录（带确认）
 const deleteMemoWithConfirm = (memo) => {
   showModal(
-    '删除备忘录',
+    "删除备忘录",
     `确定要删除备忘录"${memo.title}"吗？此操作不可撤销。`,
     async () => {
       try {
-        await deleteMemo(memo.id)
-        showToast('备忘录已删除', 'success')
+        await deleteMemo(memo.id);
+        showToast("备忘录已删除", "success");
       } catch (error) {
-        showToast('删除失败，请重试', 'error')
+        showToast("删除失败，请重试", "error");
       }
     }
-  )
-}
+  );
+};
 
 // 格式化日期
 const formatDate = (dateString) => {
-  return dayjs(dateString).format('YYYY-MM-DD HH:mm')
-}
+  return dayjs(dateString).format("YYYY-MM-DD HH:mm");
+};
 
 // 获取优先级标签
 const getPriorityLabel = (priority) => {
   const labels = {
-    low: '低',
-    medium: '中',
-    high: '高'
-  }
-  return labels[priority] || '中'
-}
+    low: "低",
+    medium: "中",
+    high: "高",
+  };
+  return labels[priority] || "中";
+};
 
 // 获取分类标签
 const getCategoryLabel = (category) => {
   const labels = {
-    work: '工作',
-    personal: '个人',
-    study: '学习',
-    other: '其他'
-  }
-  return labels[category] || '其他'
-}
+    work: "工作",
+    personal: "个人",
+    study: "学习",
+    other: "其他",
+  };
+  return labels[category] || "其他";
+};
 
 // 获取空状态消息
 const getEmptyMessage = () => {
   if (searchKeyword.value) {
-    return '没有找到匹配的备忘录'
+    return "没有找到匹配的备忘录";
   }
-  if (currentFilter.value === 'completed') {
-    return '还没有已完成的备忘录'
+  if (currentFilter.value === "completed") {
+    return "还没有已完成的备忘录";
   }
-  if (currentFilter.value === 'important') {
-    return '还没有重要的备忘录'
+  if (currentFilter.value === "important") {
+    return "还没有重要的备忘录";
   }
-  return '还没有任何备忘录，创建第一个吧！'
+  return "还没有任何备忘录，创建第一个吧！";
+};
+
+// 重置示例数据（临时调试用）
+const resetData = async () => {
+  if (confirm("确定要重置所有数据并生成新的示例数据吗？")) {
+    console.log("=== 开始重置数据 ===");
+
+    // 清除 localStorage
+    localStorage.removeItem("memos");
+    console.log("已清除 localStorage");
+
+    // 重新创建示例数据
+    await createDefaultMemos();
+    console.log("已创建新的示例数据");
+
+    // 重新加载数据
+    await loadMemos();
+    console.log("已重新加载数据");
+
+    // 重置过滤器为默认值
+    setFilter("all");
+    console.log("已重置过滤器");
+
+    // 等待下一个 tick
+    await nextTick();
+
+    console.log("重置后的数据数量:", memoStore.memos.length);
+    console.log(
+      "重置后的数据:",
+      memoStore.memos.map((m) => ({
+        title: m.title,
+        completed: m.completed,
+        completedType: typeof m.completed,
+      }))
+    );
+
+    console.log("=== 数据重置完成 ===");
+    showToast("数据已重置，请测试过滤功能", "success");
+  }
+};
+
+// 开发环境下暴露重置函数到全局
+if (process.env.NODE_ENV === "development") {
+  window.resetMemoData = resetData;
+
+  // 暴露强制刷新函数
+  window.forceRefresh = () => {
+    console.log("强制刷新过滤结果");
+    // 重置过滤器为当前值，触发重新计算
+    const current = currentFilter.value;
+    setFilter("all");
+    nextTick(() => {
+      setFilter(current);
+    });
+  };
 }
 
 // 页面挂载时不重复加载数据（已在App.vue中加载）
 onMounted(() => {
   // 如果数据为空且不在加载中，则加载数据
   if (memoStore.memos.length === 0 && !memoStore.isLoading) {
-    console.log('MemoList: 数据为空，开始加载...')
-    loadMemos()
+    console.log("MemoList: 数据为空，开始加载...");
+    loadMemos();
   } else {
-    console.log('MemoList: 数据已存在，跳过加载，当前数量:', memoStore.memos.length)
+    console.log(
+      "MemoList: 数据已存在，跳过加载，当前数量:",
+      memoStore.memos.length
+    );
   }
-})
+});
 </script>
 
 <style scoped>
@@ -327,7 +453,11 @@ onMounted(() => {
   gap: 16px;
   margin-bottom: 24px;
   padding: 20px;
-  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--bg-primary) 0%,
+    var(--bg-secondary) 100%
+  );
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   border: 1px solid var(--border-light);
@@ -395,13 +525,18 @@ onMounted(() => {
 }
 
 .memo-item.completed::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(135deg, transparent 40%, rgba(40, 167, 69, 0.1) 50%, transparent 60%);
+  background: linear-gradient(
+    135deg,
+    transparent 40%,
+    rgba(40, 167, 69, 0.1) 50%,
+    transparent 60%
+  );
   opacity: 0;
   animation: completedShine 0.6s ease-out;
 }
@@ -465,10 +600,10 @@ onMounted(() => {
 
 /* 已完成备忘录的操作提示 */
 .memo-item.completed .memo-header::after {
-  content: '已完成 - 仍可编辑';
+  content: "已完成 - 仍可编辑";
   position: absolute;
-  top: -8px;
-  right: 0;
+  top: -20px;
+  right: -20px;
   font-size: 10px;
   color: var(--success-color);
   background: rgba(40, 167, 69, 0.1);
@@ -639,12 +774,12 @@ onMounted(() => {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .memo-header {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .memo-actions {
     align-self: flex-end;
   }

@@ -23,17 +23,18 @@
         <i class="fas fa-redo"></i>
       </div>
     </div>
-    
+
     <!-- 提醒列表 -->
     <div class="reminder-content">
       <div class="reminder-header">
         <h3>提醒列表</h3>
         <div class="reminder-filters">
-          <button 
-            v-for="filter in filters" 
+          <button
+            v-for="filter in filters"
             :key="filter.key"
             :class="['filter-btn', { active: currentFilter === filter.key }]"
-            @click="currentFilter = filter.key">
+            @click="currentFilter = filter.key"
+          >
             {{ filter.label }}
           </button>
         </div>
@@ -43,25 +44,28 @@
         <i class="fas fa-bell-slash"></i>
         <p>{{ getEmptyMessage() }}</p>
         <button class="btn btn-primary" @click="$router.push('/add-memo')">
-          <i class="fas fa-plus"></i> 创建带提醒的备忘录
+          创建带提醒的备忘录
         </button>
       </div>
 
       <div class="reminder-list">
-        <div 
-          v-for="reminder in filteredReminders" 
+        <div
+          v-for="reminder in filteredReminders"
           :key="reminder.id"
-          :class="['reminder-item', { 
-            'reminder-today': isToday(reminder.reminderTime),
-            'reminder-overdue': isOverdue(reminder.reminderTime),
-            'reminder-recurring': reminder.isRecurring
-          }]">
-          
+          :class="[
+            'reminder-item',
+            {
+              'reminder-today': isToday(reminder.reminderTime),
+              'reminder-overdue': isOverdue(reminder.reminderTime),
+              'reminder-recurring': reminder.isRecurring,
+            },
+          ]"
+        >
           <div class="reminder-main">
             <div class="reminder-content">
               <h4 class="reminder-title">{{ reminder.title }}</h4>
-              <p class="reminder-text">{{ reminder.content || '无内容' }}</p>
-              
+              <p class="reminder-text">{{ reminder.content || "无内容" }}</p>
+
               <div class="reminder-meta">
                 <div class="reminder-time">
                   <i class="fas fa-clock"></i>
@@ -72,10 +76,14 @@
                   </span>
                 </div>
                 <div class="reminder-category">
-                  <span :class="['category-badge', `category-${reminder.category}`]">
+                  <span
+                    :class="['category-badge', `category-${reminder.category}`]"
+                  >
                     {{ getCategoryLabel(reminder.category) }}
                   </span>
-                  <span :class="['priority-badge', `priority-${reminder.priority}`]">
+                  <span
+                    :class="['priority-badge', `priority-${reminder.priority}`]"
+                  >
                     {{ getPriorityLabel(reminder.priority) }}
                   </span>
                 </div>
@@ -83,22 +91,25 @@
             </div>
 
             <div class="reminder-actions">
-              <button 
-                class="action-btn" 
-                @click="editReminder(reminder)" 
-                title="编辑">
+              <button
+                class="action-btn"
+                @click="editReminder(reminder)"
+                title="编辑"
+              >
                 <i class="fas fa-edit"></i>
               </button>
-              <button 
-                class="action-btn" 
-                @click="testReminder(reminder)" 
-                title="测试提醒">
+              <button
+                class="action-btn"
+                @click="testReminder(reminder)"
+                title="测试提醒"
+              >
                 <i class="fas fa-bell"></i>
               </button>
-              <button 
-                class="action-btn danger" 
-                @click="cancelReminderWithConfirm(reminder)" 
-                title="取消提醒">
+              <button
+                class="action-btn danger"
+                @click="cancelReminderWithConfirm(reminder)"
+                title="取消提醒"
+              >
                 <i class="fas fa-times"></i>
               </button>
             </div>
@@ -110,11 +121,17 @@
               <i class="fas fa-exclamation-triangle"></i>
               已过期
             </div>
-            <div v-else-if="isToday(reminder.reminderTime)" class="status-today">
+            <div
+              v-else-if="isToday(reminder.reminderTime)"
+              class="status-today"
+            >
               <i class="fas fa-calendar-day"></i>
               今日提醒
             </div>
-            <div v-else-if="isUpcoming(reminder.reminderTime)" class="status-upcoming">
+            <div
+              v-else-if="isUpcoming(reminder.reminderTime)"
+              class="status-upcoming"
+            >
               <i class="fas fa-clock"></i>
               {{ getTimeUntil(reminder.reminderTime) }}
             </div>
@@ -126,203 +143,204 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useMemoStore } from '../stores/memo'
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
-import isSameOrBefore from 'dayjs/plugin/isSameOrBefore'
-import 'dayjs/locale/zh-cn'
+import { ref, computed, inject, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { useMemoStore } from "../stores/memo";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
+import "dayjs/locale/zh-cn";
 
-dayjs.extend(relativeTime)
-dayjs.extend(isSameOrBefore)
-dayjs.locale('zh-cn')
+dayjs.extend(relativeTime);
+dayjs.extend(isSameOrBefore);
+dayjs.locale("zh-cn");
 
-const router = useRouter()
-const memoStore = useMemoStore()
-const showModal = inject('showModal')
-const showToast = inject('showToast')
+const router = useRouter();
+const memoStore = useMemoStore();
+const showModal = inject("showModal");
+const showToast = inject("showToast");
 
-const currentFilter = ref('all')
+const currentFilter = ref("all");
 
 // 过滤器配置
 const filters = ref([
-  { key: 'all', label: '全部' },
-  { key: 'today', label: '今日' },
-  { key: 'upcoming', label: '即将到来' },
-  { key: 'overdue', label: '已过期' },
-  { key: 'recurring', label: '重复提醒' }
-])
+  { key: "all", label: "全部" },
+  { key: "today", label: "今日" },
+  { key: "upcoming", label: "即将到来" },
+  { key: "overdue", label: "已过期" },
+  { key: "recurring", label: "重复提醒" },
+]);
 
 // 获取有提醒的备忘录
 const remindersData = computed(() => {
-  return memoStore.memos.filter(memo => memo.reminderTime)
-})
+  return memoStore.memos.filter((memo) => memo.reminderTime);
+});
 
 // 过滤后的提醒
 const filteredReminders = computed(() => {
-  let filtered = remindersData.value
+  let filtered = remindersData.value;
 
   switch (currentFilter.value) {
-    case 'today':
-      return filtered.filter(reminder => isToday(reminder.reminderTime))
-    case 'upcoming':
-      return filtered.filter(reminder => 
-        !isOverdue(reminder.reminderTime) && !isToday(reminder.reminderTime)
-      )
-    case 'overdue':
-      return filtered.filter(reminder => isOverdue(reminder.reminderTime))
-    case 'recurring':
-      return filtered.filter(reminder => reminder.isRecurring)
+    case "today":
+      return filtered.filter((reminder) => isToday(reminder.reminderTime));
+    case "upcoming":
+      return filtered.filter(
+        (reminder) =>
+          !isOverdue(reminder.reminderTime) && !isToday(reminder.reminderTime)
+      );
+    case "overdue":
+      return filtered.filter((reminder) => isOverdue(reminder.reminderTime));
+    case "recurring":
+      return filtered.filter((reminder) => reminder.isRecurring);
     default:
-      return filtered
+      return filtered;
   }
-})
+});
 
 // 统计数据
-const todayReminders = computed(() => 
-  remindersData.value.filter(r => isToday(r.reminderTime)).length
-)
+const todayReminders = computed(
+  () => remindersData.value.filter((r) => isToday(r.reminderTime)).length
+);
 
-const weekReminders = computed(() => 
-  remindersData.value.filter(r => 
-    dayjs(r.reminderTime).isAfter(dayjs().subtract(1, 'day')) &&
-    dayjs(r.reminderTime).isBefore(dayjs().add(7, 'day'))
-  ).length
-)
+const weekReminders = computed(
+  () =>
+    remindersData.value.filter(
+      (r) =>
+        dayjs(r.reminderTime).isAfter(dayjs().subtract(1, "day")) &&
+        dayjs(r.reminderTime).isBefore(dayjs().add(7, "day"))
+    ).length
+);
 
-const activeReminders = computed(() => 
-  remindersData.value.filter(r => !isOverdue(r.reminderTime)).length
-)
+const activeReminders = computed(
+  () => remindersData.value.filter((r) => !isOverdue(r.reminderTime)).length
+);
 
-const recurringReminders = computed(() => 
-  remindersData.value.filter(r => r.isRecurring).length
-)
+const recurringReminders = computed(
+  () => remindersData.value.filter((r) => r.isRecurring).length
+);
 
 // 时间判断函数
 const isToday = (dateTime) => {
-  return dayjs(dateTime).isSame(dayjs(), 'day')
-}
+  return dayjs(dateTime).isSame(dayjs(), "day");
+};
 
 const isOverdue = (dateTime) => {
-  return dayjs(dateTime).isBefore(dayjs()) && !isToday(dateTime)
-}
+  return dayjs(dateTime).isBefore(dayjs()) && !isToday(dateTime);
+};
 
 const isUpcoming = (dateTime) => {
-  return dayjs(dateTime).isAfter(dayjs()) && 
-         dayjs(dateTime).isBefore(dayjs().add(7, 'day'))
-}
+  return (
+    dayjs(dateTime).isAfter(dayjs()) &&
+    dayjs(dateTime).isBefore(dayjs().add(7, "day"))
+  );
+};
 
 // 格式化提醒时间
 const formatReminderTime = (dateTime) => {
-  const reminderDay = dayjs(dateTime)
-  const now = dayjs()
-  
-  if (reminderDay.isSame(now, 'day')) {
-    return '今天 ' + reminderDay.format('HH:mm')
-  } else if (reminderDay.isSame(now.add(1, 'day'), 'day')) {
-    return '明天 ' + reminderDay.format('HH:mm')
-  } else if (reminderDay.isSame(now.subtract(1, 'day'), 'day')) {
-    return '昨天 ' + reminderDay.format('HH:mm')
+  const reminderDay = dayjs(dateTime);
+  const now = dayjs();
+
+  if (reminderDay.isSame(now, "day")) {
+    return "今天 " + reminderDay.format("HH:mm");
+  } else if (reminderDay.isSame(now.add(1, "day"), "day")) {
+    return "明天 " + reminderDay.format("HH:mm");
+  } else if (reminderDay.isSame(now.subtract(1, "day"), "day")) {
+    return "昨天 " + reminderDay.format("HH:mm");
   } else {
-    return reminderDay.format('MM-DD HH:mm')
+    return reminderDay.format("MM-DD HH:mm");
   }
-}
+};
 
 // 获取距离时间
 const getTimeUntil = (dateTime) => {
-  return dayjs(dateTime).fromNow()
-}
+  return dayjs(dateTime).fromNow();
+};
 
 // 获取分类标签
 const getCategoryLabel = (category) => {
   const labels = {
-    work: '工作',
-    personal: '个人',
-    study: '学习',
-    other: '其他'
-  }
-  return labels[category] || '其他'
-}
+    work: "工作",
+    personal: "个人",
+    study: "学习",
+    other: "其他",
+  };
+  return labels[category] || "其他";
+};
 
 // 获取优先级标签
 const getPriorityLabel = (priority) => {
   const labels = {
-    low: '低',
-    medium: '中',
-    high: '高'
-  }
-  return labels[priority] || '中'
-}
+    low: "低",
+    medium: "中",
+    high: "高",
+  };
+  return labels[priority] || "中";
+};
 
 // 编辑提醒
 const editReminder = (reminder) => {
-  router.push(`/edit-memo/${reminder.id}`)
-}
+  router.push(`/edit-memo/${reminder.id}`);
+};
 
 // 测试提醒
 const testReminder = (reminder) => {
   if (window.isElectron) {
     try {
       // 发送测试通知
-      showToast(`测试提醒: ${reminder.title}`, 'info')
-      
+      showToast(`测试提醒: ${reminder.title}`, "info");
+
       // 可以在这里添加实际的通知测试逻辑
-      if (window.Notification && window.Notification.permission === 'granted') {
+      if (window.Notification && window.Notification.permission === "granted") {
         new window.Notification(reminder.title, {
-          body: reminder.content || '备忘录提醒',
-          icon: 'assets/icon.png'
-        })
+          body: reminder.content || "备忘录提醒",
+          icon: "assets/logo.webp",
+        });
       }
     } catch (error) {
-      console.error('测试提醒失败:', error)
-      showToast('测试提醒失败', 'error')
+      console.error("测试提醒失败:", error);
+      showToast("测试提醒失败", "error");
     }
   } else {
-    showToast('提醒功能仅在桌面应用中可用', 'warning')
+    showToast("提醒功能仅在桌面应用中可用", "warning");
   }
-}
+};
 
 // 取消提醒（带确认）
 const cancelReminderWithConfirm = (reminder) => {
-  showModal(
-    '取消提醒',
-    `确定要取消"${reminder.title}"的提醒吗？`,
-    async () => {
-      try {
-        await memoStore.updateMemo(reminder.id, { 
-          reminderTime: null, 
-          isRecurring: false,
-          recurringPattern: null 
-        })
-        showToast('提醒已取消', 'success')
-      } catch (error) {
-        showToast('取消提醒失败，请重试', 'error')
-      }
+  showModal("取消提醒", `确定要取消"${reminder.title}"的提醒吗？`, async () => {
+    try {
+      await memoStore.updateMemo(reminder.id, {
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+      });
+      showToast("提醒已取消", "success");
+    } catch (error) {
+      showToast("取消提醒失败，请重试", "error");
     }
-  )
-}
+  });
+};
 
 // 获取空状态消息
 const getEmptyMessage = () => {
   switch (currentFilter.value) {
-    case 'today':
-      return '今日没有提醒'
-    case 'upcoming':
-      return '没有即将到来的提醒'
-    case 'overdue':
-      return '没有过期的提醒'
-    case 'recurring':
-      return '没有重复提醒'
+    case "today":
+      return "今日没有提醒";
+    case "upcoming":
+      return "没有即将到来的提醒";
+    case "overdue":
+      return "没有过期的提醒";
+    case "recurring":
+      return "没有重复提醒";
     default:
-      return '还没有设置任何提醒'
+      return "还没有设置任何提醒";
   }
-}
+};
 
 // 页面挂载时加载数据
 onMounted(() => {
-  memoStore.loadMemos()
-})
+  memoStore.loadMemos();
+});
 </script>
 
 <style scoped>
@@ -348,7 +366,7 @@ onMounted(() => {
 }
 
 .stat-card::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -614,16 +632,16 @@ onMounted(() => {
     flex-direction: column;
     align-items: flex-start;
   }
-  
+
   .reminder-main {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .reminder-actions {
     align-self: flex-end;
   }
-  
+
   .reminder-meta {
     flex-direction: column;
     align-items: flex-start;

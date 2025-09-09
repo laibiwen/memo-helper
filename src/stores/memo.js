@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, watchEffect } from "vue";
 import { v4 as uuidv4 } from "uuid";
 import dayjs from "dayjs";
 
@@ -12,48 +12,248 @@ export const useMemoStore = defineStore("memo", () => {
   const currentFilter = ref("all");
   const searchKeyword = ref("");
 
+  // 创建默认示例数据
+  const createDefaultMemos = async () => {
+    const now = new Date()
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    
+    console.log('=== 创建默认示例数据 ===')
+    console.log('今天:', now.toISOString())
+    console.log('昨天:', yesterday.toISOString())
+    
+    memos.value = [
+      {
+        id: uuidv4(),
+        title: '欢迎使用备忘录助手',
+        content: '这是一个示例备忘录，您可以点击编辑或删除它。',
+        priority: 'medium',
+        category: 'other',
+        completed: false, // 确保是布尔值
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+      },
+      {
+        id: uuidv4(),
+        title: '重要任务',
+        content: '这是一个高优先级的任务。',
+        priority: 'high',
+        category: 'work',
+        completed: false, // 确保是布尔值
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+      },
+      {
+        id: uuidv4(),
+        title: '已完成的任务',
+        content: '这个任务已经完成了。',
+        priority: 'low',
+        category: 'personal',
+        completed: true, // 确保是布尔值
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+        createdAt: yesterday.toISOString(),
+        updatedAt: now.toISOString()
+      },
+      {
+        id: uuidv4(),
+        title: '今天的任务',
+        content: '这是今天创建的任务。',
+        priority: 'medium',
+        category: 'work',
+        completed: false, // 确保是布尔值
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+      },
+      {
+        id: uuidv4(),
+        title: '今天已完成的任务',
+        content: '这是今天完成的任务。',
+        priority: 'high',
+        category: 'personal',
+        completed: true, // 确保是布尔值
+        reminderTime: null,
+        isRecurring: false,
+        recurringPattern: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+      }
+    ]
+    
+    // 验证数据类型
+    console.log('创建的示例数据:')
+    memos.value.forEach((memo, index) => {
+      console.log(`  ${index + 1}. ${memo.title}: completed=${memo.completed} (类型: ${typeof memo.completed})`)
+    })
+    
+    // 保存示例数据
+    localStorage.setItem('memos', JSON.stringify(memos.value))
+    console.log('已保存到 localStorage')
+    console.log('=== 示例数据创建完成 ===')
+  }
+
   // 获取过滤后的备忘录
   const filteredMemos = computed(() => {
-    let filtered = memos.value;
+    // 强制依赖当前过滤器和数据
+    const filter = currentFilter.value
+    const memosData = memos.value
+    const keyword = searchKeyword.value
+    
+    console.log('=== 过滤器计算开始 ===')
+    console.log('当前过滤器:', filter)
+    console.log('原始数据数量:', memosData?.length || 0)
+    
+    // 确保 memos.value 是一个数组
+    if (!Array.isArray(memosData)) {
+      console.log('备忘录数据未初始化，返回空数组')
+      return []
+    }
+    
+    let filtered = memosData;
+    console.log('初始数据详情:', filtered.map(m => ({ 
+      title: m.title, 
+      completed: m.completed, 
+      completedType: typeof m.completed,
+      priority: m.priority, 
+      createdAt: m.createdAt?.substring(0, 10) || 'unknown'
+    })))
 
     // 根据搜索关键词过滤
-    if (searchKeyword.value) {
-      const keyword = searchKeyword.value.toLowerCase();
+    if (keyword) {
+      const keywordLower = keyword.toLowerCase();
       filtered = filtered.filter(
         (memo) =>
-          memo.title.toLowerCase().includes(keyword) ||
-          memo.content.toLowerCase().includes(keyword)
+          memo.title.toLowerCase().includes(keywordLower) ||
+          memo.content.toLowerCase().includes(keywordLower)
       );
+      console.log('按搜索关键词过滤后:', filtered.length, '条')
     }
 
     // 根据过滤器过滤
-    switch (currentFilter.value) {
+    let result;
+    const today = dayjs();
+    console.log('今天的日期:', today.format('YYYY-MM-DD'))
+    
+    switch (filter) {
       case "today":
-        return filtered.filter((memo) =>
-          dayjs(memo.createdAt).isSame(dayjs(), "day")
-        );
+        console.log('=== 今天过滤器逻辑 ===')
+        result = filtered.filter((memo) => {
+          const memoDate = dayjs(memo.createdAt)
+          const isToday = memoDate.isSame(today, "day")
+          console.log(`  ${memo.title}: 创建时间=${memoDate.format('YYYY-MM-DD')}, 是否今天=${isToday}`)
+          return isToday
+        });
+        console.log('今天的备忘录:', result.length, '条')
+        break;
       case "week":
-        return filtered.filter((memo) =>
-          dayjs(memo.createdAt).isAfter(dayjs().subtract(7, "day"))
-        );
+        const weekAgo = today.subtract(7, "day")
+        console.log('一周前的日期:', weekAgo.format('YYYY-MM-DD'))
+        result = filtered.filter((memo) => {
+          const memoDate = dayjs(memo.createdAt)
+          const isThisWeek = memoDate.isAfter(weekAgo)
+          console.log(`  ${memo.title}: 创建时间=${memoDate.format('YYYY-MM-DD')}, 是否本周=${isThisWeek}`)
+          return isThisWeek
+        });
+        console.log('本周的备忘录:', result.length, '条')
+        break;
       case "important":
-        return filtered.filter((memo) => memo.priority === "high");
+        console.log('=== 重要过滤器逻辑 ===')
+        result = filtered.filter((memo) => {
+          const isImportant = memo.priority === "high"
+          console.log(`  ${memo.title}: priority=${memo.priority}, 是否重要=${isImportant}`)
+          return isImportant
+        });
+        console.log('重要的备忘录:', result.length, '条')
+        break;
       case "completed":
-        return filtered.filter((memo) => memo.completed);
+        console.log('=== 已完成过滤器逻辑 ===')
+        console.log('过滤已完成任务，原始数据:', filtered.map(m => ({ 
+          title: m.title, 
+          completed: m.completed, 
+          type: typeof m.completed,
+          value: String(m.completed)
+        })))
+        result = filtered.filter((memo) => {
+          // 严格检查完成状态
+          const isCompleted = memo.completed === true || memo.completed === 'true' || memo.completed === 1
+          console.log(`  ${memo.title}: completed=${memo.completed} (类型: ${typeof memo.completed}), 转换结果: ${isCompleted}`)
+          return isCompleted
+        });
+        console.log('已完成的备忘录:', result.length, '条')
+        console.log('已完成的备忘录详情:', result.map(m => ({ title: m.title, completed: m.completed })))
+        break;
       default:
-        return filtered;
+        result = filtered;
+        console.log('所有备忘录:', result.length, '条')
+        break;
     }
+    
+    console.log('=== 过滤器计算结束 ===')
+    console.log('过滤后的备忘录数量:', result.length)
+    
+    // 添加排序逻辑：未完成的排在前面，然后按优先级排序，最后按更新时间排序
+    console.log('=== 开始排序 ===')
+    const priorityOrder = { 'high': 3, 'medium': 2, 'low': 1 }
+    
+    const sortedResult = result.sort((a, b) => {
+      // 首先按完成状态排序（未完成的排在前面）
+      if (a.completed !== b.completed) {
+        return a.completed ? 1 : -1
+      }
+      
+      // 然后按优先级排序（高优先级在前）
+      const priorityDiff = (priorityOrder[b.priority] || 0) - (priorityOrder[a.priority] || 0)
+      if (priorityDiff !== 0) {
+        return priorityDiff
+      }
+      
+      // 最后按更新时间倒序（最新的在前）
+      return new Date(b.updatedAt) - new Date(a.updatedAt)
+    })
+    
+    console.log('排序后的备忘录:', sortedResult.map(m => ({ 
+      title: m.title, 
+      priority: m.priority, 
+      completed: m.completed,
+      updatedAt: m.updatedAt?.substring(0, 10) 
+    })))
+    console.log('=== 排序完成 ===')
+    
+    console.log('最终返回的备忘录数量:', sortedResult.length)
+    console.log('最终返回的备忘录:', sortedResult.map(m => m.title))
+    return sortedResult;
   });
 
   // 获取统计数据
-  const stats = computed(() => ({
-    total: memos.value.length,
-    completed: memos.value.filter((memo) => memo.completed).length,
-    today: memos.value.filter((memo) =>
-      dayjs(memo.createdAt).isSame(dayjs(), "day")
-    ).length,
-    important: memos.value.filter((memo) => memo.priority === "high").length,
-  }));
+  const stats = computed(() => {
+    // 确保 memos.value 是一个数组
+    if (!Array.isArray(memos.value)) {
+      return {
+        total: 0,
+        completed: 0,
+        today: 0,
+        important: 0
+      }
+    }
+    
+    return {
+      total: memos.value.length,
+      completed: memos.value.filter((memo) => memo.completed).length,
+      today: memos.value.filter((memo) =>
+        dayjs(memo.createdAt).isSame(dayjs(), "day")
+      ).length,
+      important: memos.value.filter((memo) => memo.priority === "high").length,
+    }
+  });
 
   // 加载备忘录数据
   const loadMemos = async () => {
@@ -72,30 +272,35 @@ export const useMemoStore = defineStore("memo", () => {
         console.log('从 localStorage 加载数据:', data)
         
         if (data) {
-          memos.value = JSON.parse(data)
+          const parsedData = JSON.parse(data)
+          // 检查数据结构是否正确
+          if (Array.isArray(parsedData) && parsedData.length > 0) {
+            // 数据迁移：确保 completed字段是布尔值
+            const migratedData = parsedData.map(memo => ({
+              ...memo,
+              completed: Boolean(memo.completed),
+              priority: memo.priority || 'medium',
+              category: memo.category || 'other'
+            }))
+            
+            memos.value = migratedData
+            console.log('从 localStorage 加载现有数据:', migratedData.length, '条')
+            console.log('数据迁移后的第一条记录:', migratedData[0])
+          } else {
+            console.log('localStorage 中的数据格式不正确，重新创建示例数据')
+            // 清除错误数据
+            localStorage.removeItem('memos')
+            // 创建新的示例数据
+            await createDefaultMemos()
+          }
         } else {
           // 初次使用，创建一些示例数据
-          memos.value = [
-            {
-              id: uuidv4(),
-              title: '欢迎使用备忘录助手',
-              content: '这是一个示例备忘录，您可以点击编辑或删除它。',
-              priority: 'medium',
-              category: 'other',
-              completed: false,
-              reminderTime: null,
-              isRecurring: false,
-              recurringPattern: null,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString()
-            }
-          ]
-          // 保存示例数据
-          localStorage.setItem('memos', JSON.stringify(memos.value))
+          await createDefaultMemos()
         }
       }
       
       console.log('加载完成，共', memos.value.length, '条备忘录')
+      console.log('备忘录详情:', memos.value.map(m => ({ title: m.title, completed: m.completed, priority: m.priority })))
     } catch (error) {
       console.error('加载备忘录失败:', error)
       memos.value = [] // 确保有默认值
@@ -163,7 +368,7 @@ export const useMemoStore = defineStore("memo", () => {
   const updateMemo = async (id, updates) => {
     const index = memos.value.findIndex((memo) => memo.id === id)
     if (index !== -1) {
-      const oldMemo = memos.value[index]
+      const oldMemo = { ...memos.value[index] }
       
       // 直接更新属性，保持响应式
       Object.keys(updates).forEach(key => {
@@ -175,11 +380,28 @@ export const useMemoStore = defineStore("memo", () => {
         await saveMemos()
         
         // 更新提醒设置
-        if (updates.reminderTime !== undefined) {
-          if (updates.reminderTime) {
-            await setReminder(memos.value[index])
-          } else {
+        if (updates.reminderTime !== undefined || updates.isRecurring !== undefined || updates.recurringPattern !== undefined) {
+          // 先取消原有提醒
+          await cancelReminder(id)
+          
+          // 如果有新的提醒设置且未完成，则设置新提醒
+          const updatedMemo = memos.value[index]
+          if (updatedMemo.reminderTime && !updatedMemo.completed) {
+            await setReminder(updatedMemo)
+          }
+        }
+        
+        // 如果完成状态发生变化
+        if (updates.completed !== undefined) {
+          if (updates.completed) {
+            // 已完成，取消重复提醒
             await cancelReminder(id)
+          } else {
+            // 未完成，重新设置重复提醒
+            const updatedMemo = memos.value[index]
+            if (updatedMemo.reminderTime && updatedMemo.isRecurring) {
+              await setReminder(updatedMemo)
+            }
           }
         }
         
@@ -210,16 +432,30 @@ export const useMemoStore = defineStore("memo", () => {
     const index = memos.value.findIndex((memo) => memo.id === id)
     if (index !== -1) {
       // 直接更新状态，保持响应式
+      const wasCompleted = memos.value[index].completed
       memos.value[index].completed = !memos.value[index].completed
       memos.value[index].updatedAt = new Date().toISOString()
       
       try {
         // 保存更改
         await saveMemos()
+        
+        // 如果从未完成改为已完成，取消重复提醒
+        if (!wasCompleted && memos.value[index].completed) {
+          await cancelReminder(id)
+        }
+        // 如果从已完成改为未完成，重新设置重复提醒
+        else if (wasCompleted && !memos.value[index].completed) {
+          const memo = memos.value[index]
+          if (memo.reminderTime && memo.isRecurring) {
+            await setReminder(memo)
+          }
+        }
+        
         return memos.value[index]
       } catch (error) {
         // 如果保存失败，回滚状态
-        memos.value[index].completed = !memos.value[index].completed
+        memos.value[index].completed = wasCompleted
         throw error
       }
     }
@@ -261,8 +497,18 @@ export const useMemoStore = defineStore("memo", () => {
 
   // 设置过滤器
   const setFilter = (filter) => {
-    currentFilter.value = filter;
-  };
+    console.log('设置过滤器从', currentFilter.value, '到', filter)
+    currentFilter.value = filter
+    console.log('过滤器已更新，当前值:', currentFilter.value)
+    
+    // 强制触发响应性更新
+    console.log('强制触发filteredMemos重新计算')
+  }
+
+  // 添加监听器来调试响应性
+  watchEffect(() => {
+    console.log('watchEffect触发: 当前过滤器=', currentFilter.value, ', 数据量=', memos.value.length)
+  })
 
   // 设置搜索关键词
   const setSearchKeyword = (keyword) => {
@@ -282,6 +528,7 @@ export const useMemoStore = defineStore("memo", () => {
     filteredMemos,
     stats,
     loadMemos,
+    createDefaultMemos,
     addMemo,
     updateMemo,
     deleteMemo,

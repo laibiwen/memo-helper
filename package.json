@@ -1,7 +1,7 @@
 {
-  "name": "memo-desktop-app",
+  "name": "memo-helper",
   "version": "1.0.0",
-  "description": "一个类似敬业签的桌面备忘录应用",
+  "description": "一个桌面备忘录应用",
   "main": "main.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:vue\" \"npm run dev:electron\"",
@@ -40,12 +40,16 @@
   },
   "build": {
     "appId": "com.memo.desktop",
-    "productName": "备忘录助手",
+    "productName": "MemoHelper",
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "files": [
-      "**/*",
+      "dist/**/*",
+      "assets/**/*",
+      "main.js",
+      "package.json",
+      "node_modules/**/*",
       "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
       "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",
       "!**/node_modules/*.d.ts",
@@ -64,11 +68,11 @@
     },
     "mac": {
       "target": "dmg",
-      "icon": "assets/icon.icns"
+      "icon": "assets/logo.jpeg"
     },
     "linux": {
       "target": "AppImage",
-      "icon": "assets/icon.png"
+      "icon": "assets/logo.jpeg"
     }
   }
 }

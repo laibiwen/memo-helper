@@ -151,6 +151,23 @@ onMounted(async () => {
     ipcRenderer.on('menu-new-memo', () => {
       router.push('/add-memo')
     })
+    
+    // 监听从通知中导航到备忘录
+    ipcRenderer.on('navigate-to-memo', (event, memoId) => {
+      router.push(`/edit-memo/${memoId}`)
+    })
+    
+    // 监听从通知中完成备忘录
+    ipcRenderer.on('memo-completed', async (event, memoId) => {
+      try {
+        // 重新加载数据以更新UI
+        await memoStore.loadMemos()
+        showToastMessage('备忘录已标记为已完成', 'success')
+      } catch (error) {
+        console.error('更新备忘录状态失败:', error)
+        showToastMessage('更新失败', 'error')
+      }
+    })
   }
 })
 
