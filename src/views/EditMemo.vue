@@ -17,22 +17,26 @@
       <form @submit.prevent="handleSubmit">
         <div class="form-group">
           <label for="memo-title">标题 *</label>
-          <input 
-            type="text" 
+          <input
+            type="text"
             id="memo-title"
             v-model="formData.title"
             :class="{ error: errors.title }"
-            placeholder="请输入备忘录标题...">
-          <span v-if="errors.title" class="error-message">{{ errors.title }}</span>
+            placeholder="请输入备忘录标题..."
+          />
+          <span v-if="errors.title" class="error-message">{{
+            errors.title
+          }}</span>
         </div>
-        
+
         <div class="form-group">
           <label for="memo-content">内容</label>
-          <textarea 
+          <textarea
             id="memo-content"
             v-model="formData.content"
-            rows="8" 
-            placeholder="请输入备忘录内容..."></textarea>
+            rows="8"
+            placeholder="请输入备忘录内容..."
+          ></textarea>
         </div>
 
         <div class="form-row">
@@ -44,7 +48,7 @@
               <option value="high">高</option>
             </select>
           </div>
-          
+
           <div class="form-group">
             <label for="memo-category">分类</label>
             <select id="memo-category" v-model="formData.category">
@@ -58,7 +62,7 @@
 
         <div class="form-group">
           <label class="checkbox-label">
-            <input type="checkbox" v-model="formData.completed"> 
+            <input type="checkbox" v-model="formData.completed" />
             已完成
           </label>
         </div>
@@ -67,39 +71,42 @@
           <h3><i class="fas fa-bell"></i> 提醒设置</h3>
           <div class="form-group">
             <label class="checkbox-label">
-              <input type="checkbox" v-model="enableReminder" @change="onReminderToggle"> 
+              <input
+                type="checkbox"
+                v-model="enableReminder"
+                @change="onReminderToggle"
+              />
               启用提醒
             </label>
           </div>
-          
+
           <div v-if="enableReminder" class="reminder-options">
-            <div class="form-row">
-              <div class="form-group">
-                <label for="reminder-datetime">提醒时间</label>
-                <el-date-picker
-                  v-model="reminderDateTime"
-                  type="datetime"
-                  placeholder="选择提醒时间"
-                  :disabled-date="disabledDate"
-                  format="YYYY-MM-DD HH:mm"
-                  value-format="YYYY-MM-DD HH:mm"
-                  size="large"
-                  style="width: 100%"
-                />
-              </div>
-            </div>
-            
-            <div class="form-group">
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <label for="reminder-datetime">提醒时间</label>
+              <el-date-picker
+                v-model="reminderDateTime"
+                type="datetime"
+                placeholder="选择提醒时间"
+                :disabled-date="disabledDate"
+                format="YYYY-MM-DD HH:mm"
+                value-format="YYYY-MM-DD HH:mm"
+                size="large"
+                style="width: 322px"
+              />
+
               <label class="checkbox-label">
-                <input type="checkbox" v-model="formData.isRecurring"> 
+                <input type="checkbox" v-model="formData.isRecurring" />
                 重复提醒
               </label>
             </div>
-            
+
             <div v-if="formData.isRecurring" class="recurring-options">
               <div class="form-group">
                 <label for="recurring-pattern">重复频率</label>
-                <select id="recurring-pattern" v-model="formData.recurringPattern">
+                <select
+                  id="recurring-pattern"
+                  v-model="formData.recurringPattern"
+                >
                   <option value="*/5 * * * *">每5分钟（未完成时）</option>
                   <option value="*/10 * * * *">每10分钟（未完成时）</option>
                   <option value="*/30 * * * *">每30分钟（未完成时）</option>
@@ -114,9 +121,13 @@
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="isSubmitting"
+          >
             <i class="fas fa-save"></i>
-            {{ isSubmitting ? '保存中...' : '保存更改' }}
+            {{ isSubmitting ? "保存中..." : "保存更改" }}
           </button>
           <button type="button" class="btn btn-secondary" @click="handleCancel">
             <i class="fas fa-times"></i>
@@ -129,153 +140,156 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, onMounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useMemoStore } from '../stores/memo'
-import dayjs from 'dayjs'
+import { ref, computed, inject, onMounted, watch } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useMemoStore } from "../stores/memo";
+import dayjs from "dayjs";
 
-const router = useRouter()
-const route = useRoute()
-const memoStore = useMemoStore()
-const showToast = inject('showToast')
+const router = useRouter();
+const route = useRoute();
+const memoStore = useMemoStore();
+const showToast = inject("showToast");
 
-const memo = ref(null)
-const isLoading = ref(true)
+const memo = ref(null);
+const isLoading = ref(true);
 
 // 表单数据
 const formData = ref({
-  title: '',
-  content: '',
-  priority: 'medium',
-  category: 'other',
+  title: "",
+  content: "",
+  priority: "medium",
+  category: "other",
   completed: false,
   isRecurring: false,
-  recurringPattern: '*/5 * * * *'
-})
+  recurringPattern: "*/5 * * * *",
+});
 
 // 提醒相关
-const enableReminder = ref(false)
-const reminderDateTime = ref('')
+const enableReminder = ref(false);
+const reminderDateTime = ref("");
 
 // 表单验证错误
-const errors = ref({})
+const errors = ref({});
 
 // 提交状态
-const isSubmitting = ref(false)
+const isSubmitting = ref(false);
 
 // 最小日期（今天）
 const minDate = computed(() => {
-  return dayjs().format('YYYY-MM-DD')
-})
+  return dayjs().format("YYYY-MM-DD");
+});
 
 // 禁用过期日期
 const disabledDate = (time) => {
-  return time.getTime() < Date.now() - 8.64e7 // 禁用今天之前的日期
-}
+  return time.getTime() < Date.now() - 8.64e7; // 禁用今天之前的日期
+};
 
 // 加载备忘录数据
 const loadMemo = async () => {
-  const memoId = route.params.id
-  memo.value = memoStore.getMemoById(memoId)
-  
+  const memoId = route.params.id;
+  memo.value = memoStore.getMemoById(memoId);
+
   if (!memo.value) {
     // 如果store中没有数据，尝试重新加载
-    await memoStore.loadMemos()
-    memo.value = memoStore.getMemoById(memoId)
+    await memoStore.loadMemos();
+    memo.value = memoStore.getMemoById(memoId);
   }
-  
+
   if (memo.value) {
     // 填充表单数据
     formData.value = {
       title: memo.value.title,
-      content: memo.value.content || '',
+      content: memo.value.content || "",
       priority: memo.value.priority,
       category: memo.value.category,
       completed: memo.value.completed || false,
       isRecurring: memo.value.isRecurring || false,
-      recurringPattern: memo.value.recurringPattern || '0 9 * * *'
-    }
-    
+      recurringPattern: memo.value.recurringPattern || "0 9 * * *",
+    };
+
     // 设置提醒信息
     if (memo.value.reminderTime) {
-      enableReminder.value = true
-      const reminderMoment = dayjs(memo.value.reminderTime)
-      reminderDateTime.value = reminderMoment.format('YYYY-MM-DD HH:mm')
+      enableReminder.value = true;
+      const reminderMoment = dayjs(memo.value.reminderTime);
+      reminderDateTime.value = reminderMoment.format("YYYY-MM-DD HH:mm");
     }
   }
-  
-  isLoading.value = false
-}
+
+  isLoading.value = false;
+};
 
 // 提醒切换处理
 const onReminderToggle = () => {
   if (!enableReminder.value) {
-    reminderDateTime.value = ''
-    formData.value.isRecurring = false
+    reminderDateTime.value = "";
+    formData.value.isRecurring = false;
+  } else {
+    // 默认设置为明天上午9点
+    reminderDateTime.value = dayjs().add(1, "day").format("YYYY-MM-DD HH:mm");
   }
-}
+};
 
 // 表单验证
 const validateForm = () => {
-  errors.value = {}
-  
+  errors.value = {};
+
   if (!formData.value.title.trim()) {
-    errors.value.title = '请输入标题'
+    errors.value.title = "请输入标题";
   }
-  
+
   if (enableReminder.value) {
     if (!reminderDateTime.value) {
-      showToast('请设置提醒时间', 'error')
-      return false
+      showToast("请设置提醒时间", "error");
+      return false;
     }
-    
-    const reminderMoment = dayjs(reminderDateTime.value)
+
+    const reminderMoment = dayjs(reminderDateTime.value);
     if (reminderMoment.isBefore(dayjs())) {
-      showToast('提醒时间不能早于当前时间', 'error')
-      return false
+      showToast("提醒时间不能早于当前时间", "error");
+      return false;
     }
   }
-  
-  return Object.keys(errors.value).length === 0
-}
+
+  return Object.keys(errors.value).length === 0;
+};
 
 // 提交表单
 const handleSubmit = async () => {
   if (!validateForm()) {
-    return
+    return;
   }
-  
-  isSubmitting.value = true
-  
+
+  isSubmitting.value = true;
+
   try {
     const updateData = {
       ...formData.value,
-      reminderTime: enableReminder.value 
+      reminderTime: enableReminder.value
         ? dayjs(reminderDateTime.value).toISOString()
-        : null
-    }
-    
-    await memoStore.updateMemo(memo.value.id, updateData)
-    
-    showToast('备忘录已更新', 'success')
-    router.push('/memos')
+        : null,
+    };
+
+    await memoStore.updateMemo(memo.value.id, updateData);
+
+    showToast("备忘录已更新", "success");
+    router.push("/memos");
   } catch (error) {
-    console.error('更新备忘录失败:', error)
-    showToast('更新失败，请重试', 'error')
+    console.error("更新备忘录失败:", error);
+    showToast("更新失败，请重试", "error");
   } finally {
-    isSubmitting.value = false
+    isSubmitting.value = false;
   }
-}
+};
 
 // 取消操作
 const handleCancel = () => {
-  router.push('/memos')
-}
+  router.push("/memos");
+};
 
 // 页面挂载时加载数据
 onMounted(() => {
-  loadMemo()
-})
+  loadMemo();
+});
 </script>
 
 <style scoped>
@@ -454,15 +468,15 @@ onMounted(() => {
   .memo-form {
     padding: 24px 16px;
   }
-  
+
   .form-row {
     grid-template-columns: 1fr;
   }
-  
+
   .form-actions {
     flex-direction: column;
   }
-  
+
   .reminder-options,
   .recurring-options {
     padding-left: 16px;

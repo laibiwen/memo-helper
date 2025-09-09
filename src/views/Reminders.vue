@@ -483,6 +483,7 @@ onMounted(() => {
 .reminder-content {
   flex: 1;
   margin-right: 16px;
+  padding: 16px;
 }
 
 .reminder-title {

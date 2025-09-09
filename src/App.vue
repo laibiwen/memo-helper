@@ -157,14 +157,28 @@ onMounted(async () => {
       router.push(`/edit-memo/${memoId}`)
     })
     
-    // 监听从通知中完成备忘录
+    // 监听从通知中完成备忘录（旧事件，保留兼容性）
     ipcRenderer.on('memo-completed', async (event, memoId) => {
       try {
-        // 重新加载数据以更新UI
-        await memoStore.loadMemos()
+        console.log('收到备忘录完成事件（旧）:', memoId)
+        // 不要重新加载所有数据，只更新特定备忘录的状态
+        await memoStore.toggleComplete(memoId)
         showToastMessage('备忘录已标记为已完成', 'success')
       } catch (error) {
         console.error('更新备忘录状态失败:', error)
+        showToastMessage('更新失败', 'error')
+      }
+    })
+    
+    // 监听从通知中完成备忘录（新事件，不重新加载数据）
+    ipcRenderer.on('memo-completed-from-notification', async (event, memoId) => {
+      try {
+        console.log('收到从通知完成的事件:', memoId)
+        // 直接重新加载数据，因为主进程已经更新了文件
+        await memoStore.loadMemos()
+        showToastMessage('备忘录已标记为已完成', 'success')
+      } catch (error) {
+        console.error('重新加载数据失败:', error)
         showToastMessage('更新失败', 'error')
       }
     })

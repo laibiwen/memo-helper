@@ -260,21 +260,29 @@ export const useMemoStore = defineStore("memo", () => {
     isLoading.value = true
     try {
       console.log('开始加载备忘录数据...')
+      console.log('当前环境:', window.isElectron ? 'Electron' : '浏览器')
       
       if (window.isElectron) {
         const { ipcRenderer } = window.require('electron')
         const data = await ipcRenderer.invoke('load-memos')
         console.log('从主进程加载数据:', data)
+        console.log('主进程数据类型:', typeof data, '是否为数组:', Array.isArray(data))
         memos.value = Array.isArray(data) ? data : []
+        console.log('设置后的 memos.value 数量:', memos.value.length)
       } else {
         // 浏览器环境下使用localStorage
         const data = localStorage.getItem('memos')
         console.log('从 localStorage 加载数据:', data)
+        console.log('localStorage 数据类型:', typeof data)
         
         if (data) {
           const parsedData = JSON.parse(data)
+          console.log('解析后的数据:', parsedData)
+          console.log('解析数据类型:', typeof parsedData, '是否为数组:', Array.isArray(parsedData))
+          
           // 检查数据结构是否正确
           if (Array.isArray(parsedData) && parsedData.length > 0) {
+            console.log('数据结构正确，进行数据迁移')
             // 数据迁移：确保 completed字段是布尔值
             const migratedData = parsedData.map(memo => ({
               ...memo,
@@ -286,6 +294,9 @@ export const useMemoStore = defineStore("memo", () => {
             memos.value = migratedData
             console.log('从 localStorage 加载现有数据:', migratedData.length, '条')
             console.log('数据迁移后的第一条记录:', migratedData[0])
+          } else if (Array.isArray(parsedData) && parsedData.length === 0) {
+            console.log('localStorage 中数据为空数组，不创建示例数据')
+            memos.value = []
           } else {
             console.log('localStorage 中的数据格式不正确，重新创建示例数据')
             // 清除错误数据
@@ -295,6 +306,7 @@ export const useMemoStore = defineStore("memo", () => {
           }
         } else {
           // 初次使用，创建一些示例数据
+          console.log('初次使用，创建示例数据')
           await createDefaultMemos()
         }
       }
@@ -312,14 +324,30 @@ export const useMemoStore = defineStore("memo", () => {
   // 保存备忘录数据
   const saveMemos = async () => {
     try {
+      console.log('开始保存备忘录数据，当前数量:', memos.value.length)
+      console.log('要保存的数据:', memos.value.map(m => ({ id: m.id, title: m.title })))
+      
       if (window.isElectron) {
         const { ipcRenderer } = window.require("electron");
         // 将响应式数组转换为纯数据对象，避免克隆错误
         const plainMemos = JSON.parse(JSON.stringify(memos.value));
-        await ipcRenderer.invoke("save-memos", plainMemos);
+        console.log('转换为纯数据对象，数量:', plainMemos.length)
+        
+        const result = await ipcRenderer.invoke("save-memos", plainMemos);
+        console.log('主进程保存结果:', result)
       } else {
-        localStorage.setItem("memos", JSON.stringify(memos.value));
+        console.log('使用 localStorage 保存数据')
+        const dataToSave = JSON.stringify(memos.value)
+        console.log('序列化后的数据长度:', dataToSave.length)
+        localStorage.setItem("memos", dataToSave);
+        
+        // 验证保存的数据
+        const saved = localStorage.getItem("memos")
+        const parsed = JSON.parse(saved)
+        console.log('验证保存结果，数量:', parsed.length)
       }
+      
+      console.log('保存备忘录数据成功')
     } catch (error) {
       console.error("保存备忘录失败:", error);
       throw error;
@@ -344,12 +372,21 @@ export const useMemoStore = defineStore("memo", () => {
       }
       
       console.log('添加新备忘录:', newMemo)
+      console.log('当前备忘录数量（添加前）:', memos.value.length)
       
       // 添加到数组开头
       memos.value.unshift(newMemo)
       
+      console.log('添加到数组后，当前备忘录数量:', memos.value.length)
+      console.log('添加后的数组内容:', memos.value.map(m => ({ id: m.id, title: m.title })))
+      
       // 保存数据
+      console.log('开始保存数据...')
       await saveMemos()
+      console.log('保存数据完成')
+      
+      // 验证保存后数据是否还存在
+      console.log('保存后验证，当前备忘录数量:', memos.value.length)
       
       // 如果设置了提醒，注册提醒
       if (newMemo.reminderTime) {
@@ -520,6 +557,74 @@ export const useMemoStore = defineStore("memo", () => {
     return memos.value.find((memo) => memo.id === id);
   };
 
+  // 验证数据持久化的函数
+  const verifyPersistence = async () => {
+    console.log('=== 验证数据持久化 ===')
+    console.log('当前内存中的数据数量:', memos.value.length)
+    
+    if (window.isElectron) {
+      try {
+        const { ipcRenderer } = window.require('electron')
+        const savedData = await ipcRenderer.invoke('load-memos')
+        console.log('从文件加载的数据数量:', savedData ? savedData.length : 0)
+        
+        if (savedData && Array.isArray(savedData)) {
+          console.log('文件中的数据:')
+          savedData.forEach((memo, index) => {
+            console.log(`  ${index + 1}. ${memo.title} - 完成状态: ${memo.completed}`)
+          })
+        } else {
+          console.log('文件中没有有效数据')
+        }
+      } catch (error) {
+        console.error('验证主进程数据失败:', error)
+      }
+    } else {
+      try {
+        const stored = localStorage.getItem('memos')
+        if (stored) {
+          const parsed = JSON.parse(stored)
+          console.log('localStorage 中的数据数量:', parsed.length)
+          console.log('localStorage 中的数据:')
+          parsed.forEach((memo, index) => {
+            console.log(`  ${index + 1}. ${memo.title} - 完成状态: ${memo.completed}`)
+          })
+        } else {
+          console.log('localStorage 中没有数据')
+        }
+      } catch (error) {
+        console.error('验证 localStorage 数据失败:', error)
+      }
+    }
+    console.log('=== 验证结束 ===')
+  }
+  
+  // 暴露验证函数到全局
+  window.verifyMemoPersistence = verifyPersistence
+
+  // 调试工具函数
+  const debugStorage = () => {
+    console.log('=== 存储调试信息 ===')
+    console.log('当前环境:', window.isElectron ? 'Electron' : '浏览器')
+    console.log('当前 memos.value 数量:', memos.value.length)
+    console.log('当前 memos.value 内容:', memos.value.map(m => ({ id: m.id, title: m.title, completed: m.completed })))
+    
+    if (!window.isElectron) {
+      const stored = localStorage.getItem('memos')
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        console.log('localStorage 中的数据数量:', parsed.length)
+        console.log('localStorage 中的数据:', parsed.map(m => ({ id: m.id, title: m.title, completed: m.completed })))
+      } else {
+        console.log('localStorage 中没有数据')
+      }
+    }
+    console.log('=== 调试信息结束 ===')
+  }
+  
+  // 暴露调试函数到全局
+  window.debugMemoStorage = debugStorage
+
   return {
     memos,
     isLoading,
@@ -536,5 +641,7 @@ export const useMemoStore = defineStore("memo", () => {
     setFilter,
     setSearchKeyword,
     getMemoById,
+    debugStorage, // 添加调试函数
+    verifyPersistence, // 添加验证函数
   };
 });

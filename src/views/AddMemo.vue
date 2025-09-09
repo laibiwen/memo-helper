@@ -166,7 +166,9 @@ const onReminderToggle = () => {
     formData.value.isRecurring = false;
   } else {
     // 默认设置为明天上午9点
-    reminderDateTime.value = dayjs().add(1, "day").format("YYYY-MM-DD HH:mm");
+    reminderDateTime.value = dayjs()
+      .add(1, "day")
+      .format("YYYY-MM-DD HH:mm");
   }
 };
 
