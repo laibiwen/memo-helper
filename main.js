@@ -77,7 +77,7 @@ function updateNextReminderTime(memoId, cronPattern) {
   try {
     const nextTime = getNextCronExecution(cronPattern);
     if (!nextTime) {
-      console.warn(`[主进程] 无法计算下一次提醒时间: ${cronPattern}`);
+
       return;
     }
     
@@ -94,7 +94,7 @@ function updateNextReminderTime(memoId, cronPattern) {
         memos[memoIndex].updatedAt = new Date().toISOString();
         
         fs.writeFileSync(filePath, JSON.stringify(memos, null, 2));
-        console.log(`[主进程] 已更新下一次提醒时间: ${nextTime.toISOString()}`);
+
       }
     }
   } catch (error) {
@@ -118,29 +118,25 @@ process.on("unhandledRejection", (reason, promise) => {
 
 // 监听应用事件
 app.on("before-quit", () => {
-  console.log("应用即将退出");
   app.isQuiting = true;
 });
 
 app.on("will-quit", (event) => {
-  console.log("应用将要退出");
+  // 应用即将退出
 });
 
 app.on("window-all-closed", () => {
-  console.log("所有窗口已关闭");
-  // 在 Windows 和 Linux 上，即使所有窗口都关闭了，也保持应用运行（托盘模式）
   if (process.platform === "darwin") {
     app.quit();
   }
-  // Windows 和 Linux 不退出，保持托盘运行
 });
 
 app.on("activate", () => {
-  console.log("应用被激活");
+  // 应用被激活
 });
 
 app.on("ready", () => {
-  console.log("应用已准备就绪");
+  // 应用已准备就绪
 });
 
 // 创建系统托盘
@@ -191,8 +187,6 @@ function createTray() {
 
 // 创建主窗口
 function createWindow() {
-  console.log("开始创建主窗口...");
-
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -209,17 +203,10 @@ function createWindow() {
     titleBarStyle: "default",
   });
 
-  // 加载主页面
   const isDev = process.argv.includes("--dev") || !app.isPackaged;
-  console.log("应用环境:", isDev ? "开发模式" : "生产模式");
-  console.log("命令行参数:", process.argv);
-  console.log("应用打包状态:", app.isPackaged);
-  console.log("当前工作目录:", __dirname);
 
   if (isDev) {
-    // 开发模式下加载本地服务器
     const devUrl = "http://localhost:3000";
-    console.log("加载开发服务器:", devUrl);
     mainWindow.loadURL(devUrl).catch((err) => {
       console.error("加载开发服务器失败:", err);
       // 如果开发服务器不可用，显示错误页面
@@ -228,52 +215,38 @@ function createWindow() {
         .catch((e) => console.error("加载错误页面失败:", e));
     });
   } else {
-    // 生产模式下先加载测试页面，然后可以切换到主应用
     const testMode = process.argv.includes("--test");
     const iconTestMode = process.argv.includes("--icon-test");
 
     if (iconTestMode) {
-      // 加载图标测试页面
       const iconTestPath = path.join(__dirname, "icon-test.html");
-      console.log("加载图标测试页面:", iconTestPath);
-      console.log("图标测试页面是否存在:", fs.existsSync(iconTestPath));
       mainWindow.loadFile(iconTestPath).catch((err) => {
         console.error("加载图标测试页面失败:", err);
         loadMainApp();
       });
     } else if (testMode) {
-      // 加载测试页面
       const testPath = path.join(__dirname, "test.html");
-      console.log("加载测试页面:", testPath);
-      console.log("测试页面是否存在:", fs.existsSync(testPath));
       mainWindow.loadFile(testPath).catch((err) => {
-        console.error("加载测试页面失败:", err);
         loadMainApp();
       });
     } else {
-      // 加载主应用
       loadMainApp();
     }
   }
 
-  // 加载主应用的函数
   function loadMainApp() {
     const indexPath = path.join(__dirname, "dist/index.html");
-    console.log("尝试加载主应用:", indexPath);
-    console.log("主应用文件是否存在:", fs.existsSync(indexPath));
 
     if (fs.existsSync(indexPath)) {
       mainWindow
         .loadFile(indexPath)
         .then(() => {
-          console.log("主应用加载成功");
+          // 主应用加载成功
         })
         .catch((err) => {
-          console.error("加载主应用失败:", err);
           showErrorMessage("应用加载失败", `无法加载主应用：${err.message}`);
         });
     } else {
-      console.error("主应用文件不存在:", indexPath);
       showErrorMessage("文件缺失", "主应用文件不存在，请重新安装应用。");
     }
   }
@@ -324,10 +297,6 @@ function createWindow() {
           <button class="btn" onclick="location.reload()">重试</button>
           <button class="btn" onclick="require('electron').ipcRenderer.send('open-dev-tools')">开发者工具</button>
         </div>
-        <script>
-          console.log('错误页面加载完成');
-          console.log('错误信息:', '${title}: ${message}');
-        </script>
       </body>
       </html>
     `;
@@ -337,16 +306,9 @@ function createWindow() {
     );
   }
 
-  // 添加错误处理
   mainWindow.webContents.on(
     "did-fail-load",
     (event, errorCode, errorDescription, validatedURL) => {
-      console.error("页面加载失败:");
-      console.error("  错误代码:", errorCode);
-      console.error("  错误描述:", errorDescription);
-      console.error("  URL:", validatedURL);
-
-      // 如果主应用加载失败，尝试显示错误信息
       if (validatedURL.includes("index.html")) {
         showErrorMessage(
           "加载失败",
@@ -356,15 +318,11 @@ function createWindow() {
     }
   );
 
-  // 捕获未处理的异常
   mainWindow.webContents.on("crashed", () => {
-    console.error("渲染进程崩溃");
     showErrorMessage("应用崩溃", "应用意外崩溃，请重试或联系技术支持。");
   });
 
-  // 窗口准备就绪时显示
   mainWindow.once("ready-to-show", () => {
-    console.log("窗口准备就绪，开始显示");
     mainWindow.show();
   });
 
@@ -388,12 +346,10 @@ function createWindow() {
     }
   });
 
-  // 添加加载完成事件
   mainWindow.webContents.once("dom-ready", () => {
     console.log("DOM 加载完成");
   });
 
-  // 添加加载事件监听
   mainWindow.webContents.on("did-finish-load", () => {
     console.log("页面加载完成");
   });
@@ -410,10 +366,7 @@ function createWindow() {
     }
   });
 
-  // 创建菜单
   createMenu();
-
-  console.log("主窗口创建完成");
 }
 
 // 创建应用菜单
@@ -488,99 +441,46 @@ function createMenu() {
   Menu.setApplicationMenu(menu);
 }
 
-// 应用准备就绪
 app
   .whenReady()
   .then(() => {
-    console.log("==== Electron 应用启动 ====");
-    console.log("应用版本:", app.getVersion());
-    console.log("应用路径:", app.getAppPath());
-    console.log("用户数据目录:", app.getPath("userData"));
-    console.log("是否为打包应用:", app.isPackaged);
-    console.log("平台:", process.platform);
-    console.log("架构:", process.arch);
-
-    // 检查通知支持和权限
-    console.log("==== 通知功能检查 ====");
-    console.log("系统通知支持:", Notification.isSupported());
-
     if (Notification.isSupported()) {
-      console.log("系统支持通知功能");
-
-      // 在 Windows 上，可以尝试显示一个欢迎通知
       if (process.platform === "win32") {
         try {
           setTimeout(() => {
-            console.log("尝试发送欢迎通知...");
-            const welcomeResult = showNotification(
+            showNotification(
               "备忘录助手",
               "应用已启动，通知功能正常工作！"
             );
-            if (welcomeResult) {
-              console.log("欢迎通知发送成功");
-            } else {
-              console.log("欢迎通知发送失败");
-            }
-          }, 2000); // 延迟2秒发送，等待应用完全加载
+          }, 2000);
         } catch (error) {
           console.error("欢迎通知发送失败:", error);
         }
       }
-    } else {
-      console.warn("系统不支持通知功能");
     }
 
-    // 确保数据目录存在
     try {
       const dataPath = ensureDataDirectory();
-      console.log("应用启动时数据目录验证完成:", dataPath);
-
-      // 初始化数据文件
       const initResult = initializeDataFiles();
-      if (initResult) {
-        console.log("数据文件初始化成功");
-      } else {
-        console.warn("数据文件初始化失败，但继续启动应用");
-      }
     } catch (error) {
-      console.error("应用启动时数据目录创建失败:", error);
-      // 即使数据目录创建失败，也继续启动应用，让用户知道问题
+      // 静默处理错误
     }
-
-    // 检查关键文件
-    const criticalFiles = ["assets/icon.ico", "package.json", "main.js"];
-
-    criticalFiles.forEach((file) => {
-      const filePath = path.join(__dirname, file);
-      const exists = fs.existsSync(filePath);
-      console.log(`检查文件 ${file}:`, exists ? "✓ 存在" : "✗ 不存在");
-      if (!exists && file === "assets/icon.ico") {
-        console.warn("警告: 图标文件缺失，可能影响应用显示");
-      }
-    });
-
-    console.log("==== 开始创建窗口和托盘 ====");
 
     try {
       createWindow();
       createTray();
-      console.log("窗口和托盘创建成功");
       
-      // 初始化重复提醒任务
       setTimeout(() => {
         initializeRecurringReminders();
-      }, 3000); // 延迟3秒初始化，等待应用完全启动
+      }, 3000);
     } catch (error) {
-      console.error("创建窗口或托盘失败:", error);
+      // 静默处理错误
     }
 
     app.on("activate", () => {
-      console.log("应用被激活");
       if (BrowserWindow.getAllWindows().length === 0) {
-        console.log("没有窗口，重新创建");
         createWindow();
       } else {
-        console.log("显示已有窗口");
         mainWindow.show();
       }
     });
@@ -591,60 +491,35 @@ app
     console.error("==== 应用启动失败 ====", error);
   });
 
-// 所有窗口关闭时的处理（已在上面定义）
 
-// IPC 通信处理
-// 确保数据目录存在的辅助函数
 function ensureDataDirectory() {
-  // 在打包后的应用中，使用用户数据目录而不是应用安装目录
   let dataPath;
   try {
-    // 检查是否是开发模式
     const isDev = !app.isPackaged;
 
     if (isDev) {
-      // 开发模式：使用项目目录下的 data 文件夹
       dataPath = path.join(__dirname, "data");
-      console.log("[主进程] 开发模式 - 数据目录:", dataPath);
     } else {
-      // 生产模式：使用用户数据目录
       const userDataPath = app.getPath("userData");
       dataPath = path.join(userDataPath, "data");
-      console.log("[主进程] 生产模式 - 用户数据目录:", userDataPath);
-      console.log("[主进程] 生产模式 - 数据目录:", dataPath);
     }
   } catch (error) {
-    // 如果获取用户数据目录失败，使用默认路径
-    console.warn("[主进程] 获取用户数据目录失败，使用默认路径:", error.message);
     dataPath = path.join(__dirname, "data");
   }
 
-  console.log("[主进程] 检查数据目录:", dataPath);
-
   try {
-    // 检查路径是否存在
     const stats = fs.existsSync(dataPath) ? fs.statSync(dataPath) : null;
 
     if (!stats) {
-      console.log("[主进程] 数据目录不存在，开始创建:", dataPath);
       fs.mkdirSync(dataPath, { recursive: true });
-      console.log("[主进程] 数据目录创建成功");
     } else if (!stats.isDirectory()) {
-      console.log("[主进程] 发现同名文件，非目录，删除后重新创建");
       fs.unlinkSync(dataPath);
       fs.mkdirSync(dataPath, { recursive: true });
-      console.log("[主进程] 数据目录重新创建成功");
-    } else {
-      console.log("[主进程] 数据目录已存在且有效");
     }
 
-    // 验证目录权限
     fs.accessSync(dataPath, fs.constants.R_OK | fs.constants.W_OK);
-    console.log("[主进程] 数据目录权限验证通过");
-
     return dataPath;
   } catch (error) {
-    console.error("[主进程] 数据目录处理失败:", error);
     throw new Error(`数据目录创建或验证失败: ${error.message}`);
   }
 }
