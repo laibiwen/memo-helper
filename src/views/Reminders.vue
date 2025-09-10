@@ -75,6 +75,13 @@
                     重复
                   </span>
                 </div>
+                
+                <!-- 显示下一次提醒时间 -->
+                <div v-if="reminder.isRecurring && reminder.nextReminderTime" class="next-reminder-time">
+                  <i class="fas fa-bell"></i>
+                  <span>下次提醒: {{ formatNextReminderTime(reminder.nextReminderTime) }}</span>
+                </div>
+                
                 <div class="reminder-category">
                   <span
                     :class="['category-badge', `category-${reminder.category}`]"
@@ -248,6 +255,33 @@ const formatReminderTime = (dateTime) => {
     return "昨天 " + reminderDay.format("HH:mm");
   } else {
     return reminderDay.format("MM-DD HH:mm");
+  }
+};
+
+// 格式化下一次提醒时间
+const formatNextReminderTime = (dateTime) => {
+  const nextTime = dayjs(dateTime);
+  const now = dayjs();
+  
+  // 如果下一次提醒时间在一小时内
+  if (nextTime.diff(now, 'minute') <= 60) {
+    const minutes = nextTime.diff(now, 'minute');
+    if (minutes <= 0) {
+      return '即将提醒';
+    } else if (minutes === 1) {
+      return '1分钟后';
+    } else {
+      return `${minutes}分钟后`;
+    }
+  }
+  
+  // 如果下一次提醒时间在今天
+  if (nextTime.isSame(now, "day")) {
+    return "今天 " + nextTime.format("HH:mm");
+  } else if (nextTime.isSame(now.add(1, "day"), "day")) {
+    return "明天 " + nextTime.format("HH:mm");
+  } else {
+    return nextTime.format("MM-DD HH:mm");
   }
 };
 
@@ -521,6 +555,22 @@ onMounted(() => {
   gap: 4px;
   font-size: 11px;
   color: var(--success-color);
+}
+
+.next-reminder-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--info-color);
+  background: rgba(25, 118, 210, 0.1);
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+.next-reminder-time i {
+  font-size: 10px;
 }
 
 .reminder-category {

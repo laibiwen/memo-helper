@@ -233,10 +233,12 @@ export const useMemoStore = defineStore("memo", () => {
     return sortedResult;
   });
 
-  // 获取统计数据
+  // 获取统计数据 - 强制响应式更新
   const stats = computed(() => {
     // 确保 memos.value 是一个数组
-    if (!Array.isArray(memos.value)) {
+    const memosArray = memos.value;
+    if (!Array.isArray(memosArray)) {
+      console.log('stats计算: memos不是数组，返回默认值')
       return {
         total: 0,
         completed: 0,
@@ -245,14 +247,25 @@ export const useMemoStore = defineStore("memo", () => {
       }
     }
     
-    return {
-      total: memos.value.length,
-      completed: memos.value.filter((memo) => memo.completed).length,
-      today: memos.value.filter((memo) =>
-        dayjs(memo.createdAt).isSame(dayjs(), "day")
-      ).length,
-      important: memos.value.filter((memo) => memo.priority === "high").length,
+    console.log('stats计算开始: 当前数据量=', memosArray.length)
+    console.log('当前过滤器:', currentFilter.value) // 确保依赖当前过滤器
+    
+    const total = memosArray.length
+    const completed = memosArray.filter((memo) => memo.completed === true).length
+    const today = memosArray.filter((memo) =>
+      dayjs(memo.createdAt).isSame(dayjs(), "day")
+    ).length
+    const important = memosArray.filter((memo) => memo.priority === "high").length
+    
+    const result = {
+      total,
+      completed,
+      today,
+      important
     }
+    
+    console.log('stats计算结果:', result)
+    return result
   });
 
   // 加载备忘录数据
@@ -454,13 +467,29 @@ export const useMemoStore = defineStore("memo", () => {
 
   // 删除备忘录
   const deleteMemo = async (id) => {
+    console.log('开始删除备忘录:', id)
+    console.log('删除前数据量:', memos.value.length)
+    
     const index = memos.value.findIndex((memo) => memo.id === id);
     if (index !== -1) {
+      const deletedMemo = memos.value[index]
+      console.log('找到要删除的备忘录:', deletedMemo.title, '索引:', index)
+      
       // 取消提醒
       await cancelReminder(id);
 
+      // 从数组中删除
       memos.value.splice(index, 1);
+      console.log('删除后数据量:', memos.value.length)
+      
+      // 保存数据
       await saveMemos();
+      
+      console.log('删除完成，最终数据量:', memos.value.length)
+      return true
+    } else {
+      console.log('未找到要删除的备忘录:', id)
+      return false
     }
   };
 

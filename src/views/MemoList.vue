@@ -24,7 +24,7 @@
     </div>
 
     <!-- 统计信息 -->
-    <div class="memo-stats">
+    <div class="memo-stats" :key="`stats-${memos.length}-${stats.total}-${refreshTrigger}`">
       <div class="stat-item">
         <span class="stat-label">总计</span>
         <span class="stat-value">{{ stats.total }}</span>
@@ -118,6 +118,11 @@
               <i class="fas fa-bell"></i>
               {{ formatDate(memo.reminderTime) }}
             </span>
+            <!-- 显示下一次提醒时间 -->
+            <span v-if="memo.isRecurring && memo.nextReminderTime" class="next-reminder-time">
+              <i class="fas fa-bell"></i>
+              下次: {{ formatNextReminderTime(memo.nextReminderTime) }}
+            </span>
           </div>
           <div class="meta-right">
             <span v-if="memo.updatedAt !== memo.createdAt" class="update-time">
@@ -152,9 +157,7 @@ const memoStore = useMemoStore();
 const showModal = inject("showModal");
 const showToast = inject("showToast");
 
-// 直接使用 store，保持响应性
 const {
-  stats,
   isLoading,
   searchKeyword,
   createDefaultMemos,
@@ -165,7 +168,25 @@ const {
   loadMemos,
 } = memoStore;
 
-// 使用 computed 获取当前过滤器，保持响应性
+// 强制刷新触发器
+const refreshTrigger = ref(0);
+const forceRefresh = () => {
+  refreshTrigger.value++;
+};
+
+// 使用响应式引用获取数据，确保实时更新
+const memos = computed(() => {
+  // 依赖刷新触发器，强制重新计算
+  refreshTrigger.value;
+  return memoStore.memos;
+});
+
+const stats = computed(() => {
+  // 依赖刷新触发器，强制重新计算
+  refreshTrigger.value;
+  return memoStore.stats;
+});
+
 const currentFilter = computed(() => memoStore.currentFilter);
 
 // 使用 computed 获取过滤后的备忘录，确保响应性
@@ -197,12 +218,34 @@ const handleToggleComplete = async (memo) => {
   try {
     // 先保存原始状态
     const originalStatus = memo.completed;
+    
+    console.log('开始切换完成状态:', memo.title, '原始状态:', originalStatus)
+    console.log('切换前统计数据:', {
+      total: stats.value.total,
+      completed: stats.value.completed,
+      today: stats.value.today,
+      important: stats.value.important
+    })
+    
     // 切换状态
     const updatedMemo = await toggleComplete(memo.id);
     if (updatedMemo) {
       // 根据原始状态显示正确的消息
       const newStatus = originalStatus ? "未完成" : "已完成";
       showToast(`备忘录已标记为${newStatus}`, "success");
+      
+      // 强制刷新统计数据
+      forceRefresh();
+      
+      // 等待下一个tick确保统计数据更新
+      await nextTick()
+      
+      console.log('切换后统计数据:', {
+        total: stats.value.total,
+        completed: stats.value.completed,
+        today: stats.value.today,
+        important: stats.value.important
+      })
     } else {
       showToast("找不到指定的备忘录", "error");
     }
@@ -252,15 +295,41 @@ const editMemo = (memo) => {
 };
 
 // 删除备忘录（带确认）
-const deleteMemoWithConfirm = (memo) => {
+const deleteMemoWithConfirm = async (memo) => {
   showModal(
     "删除备忘录",
     `确定要删除备忘录"${memo.title}"吗？此操作不可撤销。`,
     async () => {
       try {
-        await deleteMemo(memo.id);
-        showToast("备忘录已删除", "success");
+        console.log('开始删除备忘录:', memo.title, 'ID:', memo.id)
+        console.log('删除前统计数据:', {
+          total: stats.value.total,
+          completed: stats.value.completed,
+          today: stats.value.today,
+          important: stats.value.important
+        })
+        
+        const success = await deleteMemo(memo.id);
+        if (success !== false) {
+          showToast("备忘录已删除", "success");
+          
+          // 强制刷新统计数据
+          forceRefresh();
+          
+          // 等待下一个tick确保统计数据更新
+          await nextTick()
+          
+          console.log('删除后统计数据:', {
+            total: stats.value.total,
+            completed: stats.value.completed,
+            today: stats.value.today,
+            important: stats.value.important
+          })
+        } else {
+          showToast("找不到要删除的备忘录", "error");
+        }
       } catch (error) {
+        console.error('删除失败:', error)
         showToast("删除失败，请重试", "error");
       }
     }
@@ -270,6 +339,33 @@ const deleteMemoWithConfirm = (memo) => {
 // 格式化日期
 const formatDate = (dateString) => {
   return dayjs(dateString).format("YYYY-MM-DD HH:mm");
+};
+
+// 格式化下一次提醒时间
+const formatNextReminderTime = (dateTime) => {
+  const nextTime = dayjs(dateTime);
+  const now = dayjs();
+  
+  // 如果下一次提醒时间在一小时内
+  if (nextTime.diff(now, 'minute') <= 60) {
+    const minutes = nextTime.diff(now, 'minute');
+    if (minutes <= 0) {
+      return '即将提醒';
+    } else if (minutes === 1) {
+      return '1分钟后';
+    } else {
+      return `${minutes}分钟后`;
+    }
+  }
+  
+  // 如果下一次提醒时间在今天
+  if (nextTime.isSame(now, "day")) {
+    return "今天 " + nextTime.format("HH:mm");
+  } else if (nextTime.isSame(now.add(1, "day"), "day")) {
+    return "明天 " + nextTime.format("HH:mm");
+  } else {
+    return nextTime.format("MM-DD HH:mm");
+  }
 };
 
 // 获取优先级标签
@@ -353,11 +449,24 @@ if (process.env.NODE_ENV === "development") {
   // 暴露强制刷新函数
   window.forceRefresh = () => {
     console.log("强制刷新过滤结果");
+    forceRefresh();
     // 重置过滤器为当前值，触发重新计算
     const current = currentFilter.value;
     setFilter("all");
     nextTick(() => {
       setFilter(current);
+    });
+  };
+  
+  // 暴露统计数据刷新函数
+  window.refreshStats = () => {
+    console.log("刷新统计数据");
+    forceRefresh();
+    console.log("当前统计数据:", {
+      total: stats.value.total,
+      completed: stats.value.completed,
+      today: stats.value.today,
+      important: stats.value.important
     });
   };
 }
@@ -747,6 +856,18 @@ onMounted(() => {
 
 .reminder-time {
   color: var(--primary-color);
+}
+
+.next-reminder-time {
+  color: var(--info-color);
+  font-size: 11px;
+  background: rgba(25, 118, 210, 0.1);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.next-reminder-time i {
+  font-size: 9px;
 }
 
 .empty-state,

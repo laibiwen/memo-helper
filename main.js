@@ -11,6 +11,97 @@ const path = require("path");
 const fs = require("fs");
 const cron = require("node-cron");
 
+// 计算下一次 cron 执行时间
+function getNextCronExecution(cronPattern) {
+  try {
+    // 验证 cron 表达式
+    if (!cron.validate(cronPattern)) {
+      return null;
+    }
+    
+    // 解析 cron 表达式
+    const parts = cronPattern.trim().split(/\s+/);
+    if (parts.length !== 5) {
+      return null;
+    }
+    
+    const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
+    const now = new Date();
+    const next = new Date(now);
+    
+    // 简化的计算逻辑，处理常见情况
+    if (minute.startsWith('*/')) {
+      // 每 N 分钟执行
+      const interval = parseInt(minute.substring(2));
+      const currentMinute = now.getMinutes();
+      const nextMinute = Math.ceil((currentMinute + 1) / interval) * interval;
+      
+      if (nextMinute >= 60) {
+        next.setHours(next.getHours() + 1);
+        next.setMinutes(nextMinute - 60);
+      } else {
+        next.setMinutes(nextMinute);
+      }
+      next.setSeconds(0);
+      next.setMilliseconds(0);
+    } else if (minute === '*') {
+      // 每分钟执行
+      next.setMinutes(next.getMinutes() + 1);
+      next.setSeconds(0);
+      next.setMilliseconds(0);
+    } else {
+      // 特定分钟
+      const targetMinute = parseInt(minute);
+      next.setMinutes(targetMinute);
+      next.setSeconds(0);
+      next.setMilliseconds(0);
+      
+      if (next <= now) {
+        if (hour === '*' || hour.startsWith('*/')) {
+          next.setHours(next.getHours() + 1);
+        } else {
+          next.setDate(next.getDate() + 1);
+        }
+      }
+    }
+    
+    return next;
+  } catch (error) {
+    console.error('计算下一次 cron 执行时间失败:', error);
+    return null;
+  }
+}
+
+// 更新备忘录的下一次提醒时间
+function updateNextReminderTime(memoId, cronPattern) {
+  try {
+    const nextTime = getNextCronExecution(cronPattern);
+    if (!nextTime) {
+      console.warn(`[主进程] 无法计算下一次提醒时间: ${cronPattern}`);
+      return;
+    }
+    
+    const dataPath = ensureDataDirectory();
+    const filePath = path.join(dataPath, "memos.json");
+    
+    if (fs.existsSync(filePath)) {
+      const data = fs.readFileSync(filePath, "utf8");
+      const memos = JSON.parse(data);
+      const memoIndex = memos.findIndex(m => m.id === memoId);
+      
+      if (memoIndex !== -1) {
+        memos[memoIndex].nextReminderTime = nextTime.toISOString();
+        memos[memoIndex].updatedAt = new Date().toISOString();
+        
+        fs.writeFileSync(filePath, JSON.stringify(memos, null, 2));
+        console.log(`[主进程] 已更新下一次提醒时间: ${nextTime.toISOString()}`);
+      }
+    }
+  } catch (error) {
+    console.error(`[主进程] 更新下一次提醒时间失败:`, error);
+  }
+}
+
 // 保存应用的引用
 let mainWindow;
 let tray = null;
@@ -474,6 +565,11 @@ app
       createWindow();
       createTray();
       console.log("窗口和托盘创建成功");
+      
+      // 初始化重复提醒任务
+      setTimeout(() => {
+        initializeRecurringReminders();
+      }, 3000); // 延迟3秒初始化，等待应用完全启动
     } catch (error) {
       console.error("创建窗口或托盘失败:", error);
     }
@@ -694,6 +790,203 @@ function initializeDataFiles() {
     return false;
   }
 }
+
+// 初始化重复提醒任务
+function initializeRecurringReminders() {
+  try {
+    console.log('[主进程] ===== 初始化重复提醒任务 =====');
+    
+    // 获取数据文件
+    const dataPath = ensureDataDirectory();
+    const filePath = path.join(dataPath, "memos.json");
+    
+    console.log('[主进程] 数据文件路径:', filePath);
+    console.log('[主进程] 文件是否存在:', fs.existsSync(filePath));
+    
+    if (!fs.existsSync(filePath)) {
+      console.log('[主进程] 数据文件不存在，跳过初始化');
+      return;
+    }
+    
+    // 读取备忘录数据
+    const data = fs.readFileSync(filePath, 'utf8');
+    const memos = JSON.parse(data);
+    
+    console.log('[主进程] 总备忘录数量:', memos.length);
+    
+    // 筛选出需要重复提醒的备忘录
+    const recurringMemos = memos.filter(memo => 
+      memo.isRecurring && 
+      memo.reminderTime && 
+      memo.recurringPattern && 
+      !memo.completed
+    );
+    
+    console.log('[主进程] 未完成的重复提醒数量:', recurringMemos.length);
+    
+    // 为每个重复提醒创建任务
+    recurringMemos.forEach((memo, index) => {
+      console.log(`[主进程] 初始化重复提醒 ${index + 1}:`);
+      console.log('  ID:', memo.id);
+      console.log('  标题:', memo.title);
+      console.log('  提醒时间:', memo.reminderTime);
+      console.log('  重复模式:', memo.recurringPattern);
+      
+      // 检查提醒时间是否有效
+      const reminderDate = new Date(memo.reminderTime);
+      const now = new Date();
+      
+      console.log('  提醒时间是否有效:', reminderDate > now);
+      
+      // 设置重复提醒
+      const reminderConfig = {
+        id: memo.id,
+        title: memo.title,
+        content: memo.content,
+        reminderTime: memo.reminderTime,
+        isRecurring: memo.isRecurring,
+        recurringPattern: memo.recurringPattern
+      };
+      
+      // 调用设置提醒的函数
+      console.log(`[主进程] 为备忘录 "${memo.title}" 设置重复提醒...`);
+      
+      // 验证 cron 表达式
+      if (!cron.validate(memo.recurringPattern)) {
+        console.error(`[主进程] 无效的 cron 表达式: ${memo.recurringPattern}`);
+        return;
+      }
+      
+      // 计算并设置下一次提醒时间
+      const nextReminderTime = getNextCronExecution(memo.recurringPattern);
+      if (nextReminderTime) {
+        console.log('  下一次提醒时间:', nextReminderTime.toISOString());
+        updateNextReminderTime(memo.id, memo.recurringPattern);
+      }
+      
+      // 创建重复提醒任务
+      const task = cron.schedule(
+        memo.recurringPattern,
+        async () => {
+          try {
+            console.log(`[主进程] ===== 执行初始化的重复提醒 =====`);
+            console.log(`[主进程] 检查时间: ${new Date().toISOString()}`);
+            console.log(`[主进程] 提醒ID: ${memo.id}`);
+            
+            // 重新检查备忘录状态
+            const currentDataPath = ensureDataDirectory();
+            const currentFilePath = path.join(currentDataPath, "memos.json");
+            
+            if (fs.existsSync(currentFilePath)) {
+              const currentData = fs.readFileSync(currentFilePath, "utf8");
+              const currentMemos = JSON.parse(currentData);
+              const currentMemo = currentMemos.find(m => m.id === memo.id);
+              
+              if (currentMemo && !currentMemo.completed) {
+                console.log(`[主进程] 发送重复提醒通知: ${memo.title}`);
+                const notificationResult = showNotification(memo.title, memo.content || '备忘录提醒', memo.id);
+                console.log(`[主进程] 通知发送结果: ${notificationResult}`);
+                // 更新下一次提醒时间
+                updateNextReminderTime(memo.id, memo.recurringPattern);
+              } else if (currentMemo && currentMemo.completed) {
+                console.log(`[主进程] 备忘录已完成，停止重复提醒: ${memo.id}`);
+                if (reminderTasks.has(memo.id)) {
+                  const taskToStop = reminderTasks.get(memo.id);
+                  if (taskToStop.stop) {
+                    taskToStop.stop();
+                  }
+                  reminderTasks.delete(memo.id);
+                }
+              } else {
+                console.log(`[主进程] 备忘录不存在: ${memo.id}`);
+              }
+            }
+          } catch (error) {
+            console.error(`[主进程] 执行重复提醒时出错: ${memo.id}`, error);
+          }
+        },
+        { scheduled: false }
+      );
+      
+      // 启动任务
+      task.start();
+      reminderTasks.set(memo.id, task);
+      
+      console.log(`[主进程] 重复提醒任务已设置: ${memo.title}`);
+    });
+    
+    console.log(`[主进程] 初始化完成，当前活动提醒任务数量: ${reminderTasks.size}`);
+    console.log('[主进程] ===== 重复提醒初始化完成 =====');
+  } catch (error) {
+    console.error('[主进程] 初始化重复提醒任务失败:', error);
+  }
+}
+
+// 创建测试重复提醒
+ipcMain.handle("create-test-recurring-reminder", async (event, data) => {
+  try {
+    console.log('[主进程] 创建测试重复提醒')
+    
+    const testReminder = {
+      id: 'test-reminder-' + Date.now(),
+      title: data?.title || '测试重复提醒',
+      content: data?.content || '这是一个测试的重复提醒，默认每5分钟提醒一次。',
+      reminderTime: new Date(Date.now() + 60000).toISOString(), // 1分钟后开始
+      isRecurring: true,
+      recurringPattern: '*/5 * * * *' // 每5分钟
+    };
+    
+    console.log('[主进程] 测试提醒配置:', JSON.stringify(testReminder, null, 2))
+    
+    // 设置提醒
+    const result = await ipcMain.handleOnce('set-reminder', null, testReminder);
+    
+    if (result.success) {
+      console.log('[主进程] 测试重复提醒创建成功')
+      
+      // 保存测试备忘录到数据文件
+      const dataPath = ensureDataDirectory();
+      const filePath = path.join(dataPath, "memos.json");
+      
+      let memos = [];
+      if (fs.existsSync(filePath)) {
+        const data = fs.readFileSync(filePath, "utf8");
+        memos = JSON.parse(data);
+      }
+      
+      // 添加测试备忘录
+      const testMemo = {
+        id: testReminder.id,
+        title: testReminder.title,
+        content: testReminder.content,
+        priority: 'medium',
+        category: 'other',
+        completed: false,
+        reminderTime: testReminder.reminderTime,
+        isRecurring: testReminder.isRecurring,
+        recurringPattern: testReminder.recurringPattern,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      
+      memos.push(testMemo);
+      fs.writeFileSync(filePath, JSON.stringify(memos, null, 2));
+      
+      console.log('[主进程] 测试备忘录已保存')
+      
+      return {
+        success: true,
+        message: '测试重复提醒创建成功，将在1分钟后开始每5分钟提醒一次',
+        reminderId: testReminder.id
+      };
+    } else {
+      return { success: false, error: '测试提醒设置失败' };
+    }
+  } catch (error) {
+    console.error('[主进程] 创建测试重复提醒失败:', error)
+    return { success: false, error: error.message };
+  }
+});
 
 // 测试通知功能
 ipcMain.handle("test-notification", async (event, data) => {
@@ -951,9 +1244,23 @@ ipcMain.handle("set-reminder", async (event, reminder) => {
     const { id, title, content, reminderTime, isRecurring, recurringPattern } =
       reminder;
 
+    console.log(`[主进程] ===== 设置提醒开始 =====`);
+    console.log(`[主进程] 提醒ID: ${id}`);
+    console.log(`[主进程] 标题: ${title}`);
+    console.log(`[主进程] 提醒时间: ${reminderTime}`);
+    console.log(`[主进程] 是否重复: ${isRecurring}`);
+    console.log(`[主进程] 重复模式: ${recurringPattern}`);
+
     // 取消之前的提醒任务
     if (reminderTasks.has(id)) {
-      reminderTasks.get(id).destroy();
+      console.log(`[主进程] 取消已存在的提醒任务: ${id}`);
+      const existingTask = reminderTasks.get(id);
+      if (existingTask.stop) {
+        existingTask.stop();
+      }
+      if (existingTask.destroy) {
+        existingTask.destroy();
+      }
       reminderTasks.delete(id);
     }
 
@@ -961,61 +1268,138 @@ ipcMain.handle("set-reminder", async (event, reminder) => {
     if (reminderTime) {
       const reminderDate = new Date(reminderTime);
       const now = new Date();
+      
+      console.log(`[主进程] 当前时间: ${now.toISOString()}`);
+      console.log(`[主进程] 提醒时间: ${reminderDate.toISOString()}`);
+      console.log(`[主进程] 时间差(分钟): ${Math.round((reminderDate - now) / (1000 * 60))}`);
 
-      if (reminderDate > now) {
-        if (isRecurring && recurringPattern) {
-          // 循环提醒 - 检查备忘录是否完成
-          const task = cron.schedule(
-            recurringPattern,
-            async () => {
-              // 重新加载备忘录数据检查完成状态
-              try {
-                const filePath = path.join(__dirname, "data", "memos.json");
-                if (fs.existsSync(filePath)) {
-                  const data = fs.readFileSync(filePath, "utf8");
-                  const memos = JSON.parse(data);
-                  const memo = memos.find((m) => m.id === id);
-
-                  // 只有未完成的备忘录才继续提醒
-                  if (memo && !memo.completed) {
-                    showNotification(title, content, id);
-                  } else if (memo && memo.completed) {
-                    // 如果已完成，停止重复提醒
-                    if (reminderTasks.has(id)) {
-                      reminderTasks.get(id).destroy();
-                      reminderTasks.delete(id);
-                    }
-                  }
-                }
-              } catch (error) {
-                console.error("检查备忘录状态失败:", error);
-              }
-            },
-            {
-              scheduled: false,
-            }
-          );
-
-          task.start();
-          reminderTasks.set(id, task);
-        } else {
-          // 一次性提醒
-          const delay = reminderDate.getTime() - now.getTime();
-          const timeoutId = setTimeout(() => {
-            showNotification(title, content, id);
-            reminderTasks.delete(id);
-          }, delay);
-
-          reminderTasks.set(id, {
-            destroy: () => clearTimeout(timeoutId),
-          });
+      // 对于重复提醒，即使提醒时间是过去时间也要设置，因为它会按 cron 模式执行
+      if (isRecurring && recurringPattern) {
+        // 验证 cron 表达式
+        if (!cron.validate(recurringPattern)) {
+          console.error(`[主进程] 无效的 cron 表达式: ${recurringPattern}`);
+          return { success: false, error: '无效的重复模式' };
         }
+        
+        // 循环提醒 - 立即开始按 cron 模式执行
+        console.log(`[主进程] 设置循环提醒 ID:${id}, 模式:${recurringPattern}`);
+        console.log(`[主进程] 重复提醒会立即开始按设定频率执行`);
+        
+        // 计算并设置下一次提醒时间
+        const nextReminderTime = getNextCronExecution(recurringPattern);
+        if (nextReminderTime) {
+          console.log(`[主进程] 下一次提醒时间: ${nextReminderTime.toISOString()}`);
+          updateNextReminderTime(id, recurringPattern);
+        }
+        
+        const task = cron.schedule(
+          recurringPattern,
+          async () => {
+            // 重新加载备忘录数据检查完成状态
+            try {
+              console.log(`[主进程] ===== 执行循环提醒检查 =====`);
+              console.log(`[主进程] 检查时间: ${new Date().toISOString()}`);
+              console.log(`[主进程] 提醒ID: ${id}`);
+              
+              // 使用新的数据目录逻辑
+              const dataPath = ensureDataDirectory();
+              const filePath = path.join(dataPath, "memos.json");
+              console.log(`[主进程] 数据文件路径: ${filePath}`);
+              console.log(`[主进程] 文件是否存在: ${fs.existsSync(filePath)}`);
+              
+              if (fs.existsSync(filePath)) {
+                const data = fs.readFileSync(filePath, "utf8");
+                const memos = JSON.parse(data);
+                const memo = memos.find((m) => m.id === id);
+                
+                console.log(`[主进程] 总备忘录数量: ${memos.length}`);
+                console.log(`[主进程] 找到目标备忘录: ${memo ? '是' : '否'}`);
+                
+                if (memo) {
+                  console.log(`[主进程] 备忘录标题: ${memo.title}`);
+                  console.log(`[主进程] 完成状态: ${memo.completed}`);
+                  console.log(`[主进程] 是否重复提醒: ${memo.isRecurring}`);
+                }
+
+                // 只有未完成的备忘录才继续提醒
+                if (memo && !memo.completed) {
+                  console.log(`[主进程] 条件满足，发送提醒通知: ${title}`);
+                  const notificationResult = showNotification(title, content, id);
+                  console.log(`[主进程] 通知发送结果: ${notificationResult}`);
+                  
+                  if (notificationResult) {
+                    console.log(`[主进程] ✓ 重复提醒成功发送`);
+                    // 更新下一次提醒时间
+                    updateNextReminderTime(id, recurringPattern);
+                  } else {
+                    console.log(`[主进程] ✗ 重复提醒发送失败`);
+                  }
+                } else if (memo && memo.completed) {
+                  // 如果已完成，停止重复提醒
+                  console.log(`[主进程] 备忘录已完成，停止重复提醒: ${id}`);
+                  if (reminderTasks.has(id)) {
+                    const taskToStop = reminderTasks.get(id);
+                    if (taskToStop.stop) {
+                      taskToStop.stop();
+                    }
+                    reminderTasks.delete(id);
+                    console.log(`[主进程] 重复提醒任务已清理`);
+                  }
+                } else {
+                  console.log(`[主进程] 备忘录不存在，继续等待: ${id}`);
+                }
+              } else {
+                console.error(`[主进程] 数据文件不存在: ${filePath}`);
+              }
+              
+              console.log(`[主进程] ===== 循环提醒检查完成 =====`);
+            } catch (error) {
+              console.error(`[主进程] 检查备忘录状态失败: ${id}`, error);
+            }
+          },
+          {
+            scheduled: true // 立即启动
+          }
+        );
+
+        console.log(`[主进程] 循环提醒任务已启动`);
+        reminderTasks.set(id, task);
+        
+        console.log(`[主进程] 当前活动提醒任务数量: ${reminderTasks.size}`);
+        console.log(`[主进程] 循环提醒设置完成`);
+      } else if (reminderDate > now) {
+        // 一次性提醒 - 只有未来时间才设置
+        console.log(`[主进程] 设置一次性提醒`);
+        const delay = reminderDate.getTime() - now.getTime();
+        console.log(`[主进程] 延迟时间(毫秒): ${delay}`);
+        
+        const timeoutId = setTimeout(() => {
+          console.log(`[主进程] 执行一次性提醒: ${title}`);
+          showNotification(title, content, id);
+          reminderTasks.delete(id);
+        }, delay);
+
+        reminderTasks.set(id, {
+          stop: () => {
+            console.log(`[主进程] 清理一次性提醒: ${id}`);
+            clearTimeout(timeoutId);
+          },
+          destroy: () => {
+            console.log(`[主进程] 销毁一次性提醒: ${id}`);
+            clearTimeout(timeoutId);
+          }
+        });
+      } else {
+        console.log(`[主进程] 一次性提醒时间已过期，跳过设置`);
       }
+    } else {
+      console.log(`[主进程] 没有设置提醒时间`);
     }
 
+    console.log(`[主进程] ===== 设置提醒完成 =====`);
     return { success: true };
   } catch (error) {
-    console.error("设置提醒失败:", error);
+    console.error("[主进程] 设置提醒失败:", error);
     return { success: false, error: error.message };
   }
 });
@@ -1023,9 +1407,19 @@ ipcMain.handle("set-reminder", async (event, reminder) => {
 // 取消提醒
 ipcMain.handle("cancel-reminder", async (event, id) => {
   try {
+    console.log(`[主进程] 取消提醒: ${id}`);
     if (reminderTasks.has(id)) {
-      reminderTasks.get(id).destroy();
+      const task = reminderTasks.get(id);
+      if (task.stop) {
+        task.stop();
+      }
+      if (task.destroy) {
+        task.destroy();
+      }
       reminderTasks.delete(id);
+      console.log(`[主进程] 提醒任务已取消: ${id}`);
+    } else {
+      console.log(`[主进程] 未找到提醒任务: ${id}`);
     }
     return { success: true };
   } catch (error) {
