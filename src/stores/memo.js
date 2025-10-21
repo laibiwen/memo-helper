@@ -420,6 +420,20 @@ export const useMemoStore = defineStore("memo", () => {
     if (index !== -1) {
       const oldMemo = { ...memos.value[index] }
       
+      // 检查提醒相关字段是否发生变化
+      const reminderFieldsChanged = (
+        updates.reminderTime !== undefined || 
+        updates.isRecurring !== undefined || 
+        updates.recurringPattern !== undefined
+      )
+      
+      // 检查完成状态是否发生变化
+      const completedChanged = updates.completed !== undefined && updates.completed !== oldMemo.completed
+      
+      console.log('更新备忘录:', id, '变更字段:', Object.keys(updates))
+      console.log('提醒字段是否变化:', reminderFieldsChanged)
+      console.log('完成状态是否变化:', completedChanged)
+      
       // 直接更新属性，保持响应式
       Object.keys(updates).forEach(key => {
         memos.value[index][key] = updates[key]
@@ -429,35 +443,60 @@ export const useMemoStore = defineStore("memo", () => {
       try {
         await saveMemos()
         
-        // 更新提醒设置
-        if (updates.reminderTime !== undefined || updates.isRecurring !== undefined || updates.recurringPattern !== undefined) {
+        // 如果提醒相关字段发生变化，需要重新设置提醒
+        if (reminderFieldsChanged) {
+          console.log('检测到提醒字段变化，重新设置提醒')
+          
           // 先取消原有提醒
           await cancelReminder(id)
           
           // 如果有新的提醒设置且未完成，则设置新提醒
           const updatedMemo = memos.value[index]
           if (updatedMemo.reminderTime && !updatedMemo.completed) {
+            console.log('设置新的提醒:', {
+              time: updatedMemo.reminderTime,
+              isRecurring: updatedMemo.isRecurring,
+              pattern: updatedMemo.recurringPattern
+            })
             await setReminder(updatedMemo)
+          } else {
+            console.log('不需要设置提醒，原因:', {
+              hasReminderTime: !!updatedMemo.reminderTime,
+              isCompleted: updatedMemo.completed
+            })
           }
         }
         
-        // 如果完成状态发生变化
-        if (updates.completed !== undefined) {
+        // 如果只是完成状态发生变化（不涉及提醒时间修改）
+        if (completedChanged && !reminderFieldsChanged) {
+          console.log('检测到完成状态变化，更新提醒状态')
+          
           if (updates.completed) {
-            // 已完成，取消重复提醒
+            // 已完成，取消所有提醒
+            console.log('备忘录已完成，取消提醒')
             await cancelReminder(id)
           } else {
-            // 未完成，重新设置重复提醒
+            // 从完成改为未完成，重新设置提醒
             const updatedMemo = memos.value[index]
-            if (updatedMemo.reminderTime && updatedMemo.isRecurring) {
+            if (updatedMemo.reminderTime) {
+              console.log('备忘录重新激活，重新设置提醒')
               await setReminder(updatedMemo)
             }
           }
         }
         
+        console.log('备忘录更新完成:', {
+          id: id,
+          title: memos.value[index].title,
+          reminderTime: memos.value[index].reminderTime,
+          isRecurring: memos.value[index].isRecurring,
+          completed: memos.value[index].completed
+        })
+        
         return memos.value[index]
       } catch (error) {
         // 如果保存失败，回滚数据
+        console.error('保存失败，回滚数据:', error)
         memos.value[index] = oldMemo
         throw error
       }
@@ -473,10 +512,18 @@ export const useMemoStore = defineStore("memo", () => {
     const index = memos.value.findIndex((memo) => memo.id === id);
     if (index !== -1) {
       const deletedMemo = memos.value[index]
-      console.log('找到要删除的备忘录:', deletedMemo.title, '索引:', index)
+      console.log('找到要删除的备忘录:', {
+        title: deletedMemo.title,
+        index: index,
+        hasReminder: !!deletedMemo.reminderTime,
+        isRecurring: deletedMemo.isRecurring
+      })
       
-      // 取消提醒
-      await cancelReminder(id);
+      // 先取消提醒（在删除数据之前）
+      if (deletedMemo.reminderTime) {
+        console.log('删除备忘录时取消其提醒')
+        await cancelReminder(id);
+      }
 
       // 从数组中删除
       memos.value.splice(index, 1);
@@ -499,28 +546,53 @@ export const useMemoStore = defineStore("memo", () => {
     if (index !== -1) {
       // 直接更新状态，保持响应式
       const wasCompleted = memos.value[index].completed
-      memos.value[index].completed = !memos.value[index].completed
+      const newCompleted = !memos.value[index].completed
+      
+      console.log('切换完成状态:', {
+        id: id,
+        title: memos.value[index].title,
+        from: wasCompleted,
+        to: newCompleted
+      })
+      
+      memos.value[index].completed = newCompleted
       memos.value[index].updatedAt = new Date().toISOString()
       
       try {
         // 保存更改
         await saveMemos()
         
-        // 如果从未完成改为已完成，取消重复提醒
-        if (!wasCompleted && memos.value[index].completed) {
+        // 根据新的完成状态更新提醒
+        const memo = memos.value[index]
+        
+        if (newCompleted) {
+          // 从未完成改为已完成，取消所有提醒
+          console.log('备忘录已完成，取消所有提醒')
           await cancelReminder(id)
-        }
-        // 如果从已完成改为未完成，重新设置重复提醒
-        else if (wasCompleted && !memos.value[index].completed) {
-          const memo = memos.value[index]
-          if (memo.reminderTime && memo.isRecurring) {
+        } else {
+          // 从已完成改为未完成，重新设置提醒
+          if (memo.reminderTime) {
+            console.log('备忘录重新激活，重新设置提醒:', {
+              reminderTime: memo.reminderTime,
+              isRecurring: memo.isRecurring,
+              recurringPattern: memo.recurringPattern
+            })
             await setReminder(memo)
+          } else {
+            console.log('备忘录没有设置提醒时间，不需要重新设置提醒')
           }
         }
+        
+        console.log('完成状态切换成功:', {
+          id: id,
+          completed: memo.completed,
+          hasReminder: !!memo.reminderTime
+        })
         
         return memos.value[index]
       } catch (error) {
         // 如果保存失败，回滚状态
+        console.error('切换完成状态失败，回滚状态:', error)
         memos.value[index].completed = wasCompleted
         throw error
       }
